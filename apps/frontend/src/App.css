@@ -1370,3 +1370,55 @@ hr {
     font-size: 10px;
   }
 }
+
+/* Modal de edição do cadastro de aluno */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #14251dcc;
+  overflow-y: auto;
+}
+.edit-modal {
+  width: min(100%, 680px);
+  max-height: min(90vh, 820px);
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 20px 70px #10251d40;
+}
+.edit-modal-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 24px;
+  border-bottom: 1px solid var(--border);
+}
+.edit-modal-heading .eyebrow {
+  margin-bottom: 8px;
+}
+.edit-modal-heading p:last-child {
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.danger-action:hover {
+  color: #a33d32;
+  background: #fff1ef;
+  border-color: #efd0ca;
+}
+@media (max-width: 600px) {
+  .edit-modal .form-grid {
+    grid-template-columns: 1fr;
+    padding: 22px 17px;
+  }
+  .edit-modal-heading {
+    padding: 20px 17px;
+  }
+}

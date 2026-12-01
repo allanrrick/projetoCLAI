@@ -1,6 +1,8 @@
 export type Permission =
   | 'alunos:consultar'
   | 'alunos:cadastrar'
+  | 'alunos:editar'
+  | 'alunos:desativar'
   | 'atendimentos:consultar'
   | 'atendimentos:cadastrar'
   | 'planos:consultar'

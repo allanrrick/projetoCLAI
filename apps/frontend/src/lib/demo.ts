@@ -22,6 +22,8 @@ import { normalize } from './format'
 const fullPermissions: Permission[] = [
   'alunos:consultar',
   'alunos:cadastrar',
+  'alunos:editar',
+  'alunos:desativar',
   'atendimentos:consultar',
   'atendimentos:cadastrar',
   'planos:consultar',
@@ -164,6 +166,37 @@ export function cadastrarAluno(input: NovoAluno): Aluno {
   alunos.push(aluno)
   return structuredClone(aluno)
 }
+export function atualizarAluno(id: number, input: NovoAluno): Aluno {
+  const aluno = alunos.find((item) => item.idAluno === id)
+  if (!aluno) throw new ApiError('Aluno não encontrado.', 404)
+  if (
+    alunos.some(
+      (item) =>
+        item.idAluno !== id &&
+        (item.matricula === input.matricula ||
+          (input.email &&
+            item.email?.toLowerCase() === input.email.toLowerCase())),
+    )
+  )
+    throw new ApiError(
+      'Matrícula ou e-mail já cadastrado para outro aluno.',
+      409,
+    )
+  Object.assign(aluno, input)
+  return structuredClone(aluno)
+}
+export function desativarAluno(id: number): void {
+  const aluno = alunos.find((item) => item.idAluno === id)
+  if (!aluno) throw new ApiError('Aluno não encontrado.', 404)
+  if (!aluno.ativo) throw new ApiError('Aluno já está desativado.', 409)
+  aluno.ativo = false
+}
+export function reativarAluno(id: number): void {
+  const aluno = alunos.find((item) => item.idAluno === id)
+  if (!aluno) throw new ApiError('Aluno não encontrado.', 404)
+  if (aluno.ativo) throw new ApiError('Aluno já está ativo.', 409)
+  aluno.ativo = true
+}
 export function cadastrarAtendimento(input: NovoAtendimento): Atendimento {
   const { documentos, ...dados } = input
   if (!alunos.some((aluno) => aluno.idAluno === dados.idAluno))
@@ -286,7 +319,8 @@ const peas: Pea[] = [
     docente: 'Prof. Marcos Vieira',
     objetivos: 'Desenvolver lógica de programação com exercícios guiados.',
     conteudos: 'Estruturas condicionais, laços de repetição e funções.',
-    estrategiasEnsino: 'Uso de fluxogramas visuais e monitoria individualizada.',
+    estrategiasEnsino:
+      'Uso de fluxogramas visuais e monitoria individualizada.',
     avaliacaoAdaptada:
       'Provas práticas em laboratório com tempo estendido em 50%.',
     dataCriacao: '2026-10-14',
@@ -347,9 +381,7 @@ const planosAcao: PlanoAcao[] = [
 export function getPlanosAcao(idAluno: number): PlanoAcao[] {
   const aluno = alunos.find((item) => item.idAluno === idAluno)
   if (!aluno) throw new ApiError('Aluno não encontrado.', 404)
-  return structuredClone(
-    planosAcao.filter((item) => item.idAluno === idAluno),
-  )
+  return structuredClone(planosAcao.filter((item) => item.idAluno === idAluno))
 }
 export function cadastrarPlanoAcao(input: NovoPlanoAcao): PlanoAcao {
   const aluno = alunos.find((item) => item.idAluno === input.idAluno)
