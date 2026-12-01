@@ -420,3 +420,87 @@ test('sugestões de alunos mantêm a seleção em tela pequena', async ({
     ),
   ).toBeTruthy()
 })
+
+test('cadastra cursos e disciplinas e impede duplicidade de nomes', async ({
+  page,
+}) => {
+  await page.goto('/cadastros-academicos')
+  await page.getByLabel('Nome do curso *').fill('Ciência de Dados')
+  await page
+    .getByRole('button', { name: 'Cadastrar curso', exact: true })
+    .click()
+  const cursos = page.getByRole('region', { name: 'Cursos', exact: true })
+  await expect(cursos.locator('tbody')).toContainText('Ciência de Dados')
+  await page.getByLabel('Nome do curso *').fill(' ciencia   DE DADOS ')
+  await page
+    .getByRole('button', { name: 'Cadastrar curso', exact: true })
+    .click()
+  await expect(cursos.getByRole('alert')).toContainText('Já existe um curso')
+  const disciplinas = page.getByRole('region', {
+    name: 'Disciplinas',
+    exact: true,
+  })
+  await expect(
+    disciplinas.getByText('Nenhuma disciplina cadastrada'),
+  ).toBeVisible()
+  await page.getByLabel('Nome da disciplina *').fill('Matemática Aplicada')
+  await page
+    .getByRole('button', { name: 'Cadastrar disciplina', exact: true })
+    .click()
+  await expect(disciplinas.locator('tbody')).toContainText(
+    'Matemática Aplicada',
+  )
+  await page.getByLabel('Nome da disciplina *').fill(' matematica   aplicada ')
+  await page
+    .getByRole('button', { name: 'Cadastrar disciplina', exact: true })
+    .click()
+  await expect(disciplinas.getByRole('alert')).toContainText(
+    'Já existe uma disciplina',
+  )
+  await expect(disciplinas.locator('tbody tr')).toHaveCount(1)
+})
+
+test('utiliza um curso recém-cadastrado no formulário de aluno', async ({
+  page,
+}) => {
+  await page.goto('/cadastros-academicos')
+  await page.getByLabel('Nome do curso *').fill('Ciências Biológicas')
+  await page
+    .getByRole('button', { name: 'Cadastrar curso', exact: true })
+    .click()
+  await expect(
+    page.getByRole('table', { name: 'Cursos cadastrados' }),
+  ).toContainText('Ciências Biológicas')
+  await page.getByRole('link', { name: 'Alunos', exact: true }).click()
+  await page.getByRole('link', { name: 'Cadastrar aluno', exact: true }).click()
+  await page.getByLabel('Curso *').selectOption('Ciências Biológicas')
+  await page.getByLabel('Nome completo *').fill('Estudante de Biologia')
+  await page.getByLabel('Matrícula *').fill('BIO001')
+  await page
+    .getByRole('button', { name: 'Cadastrar aluno', exact: true })
+    .click()
+  await expect(page.locator('tbody')).toContainText('Estudante de Biologia')
+  await expect(page.locator('tbody')).toContainText('Ciências Biológicas')
+})
+
+test('valida nomes em branco nos cadastros acadêmicos e mantém o layout em celular', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/cadastros-academicos')
+  for (const [label, botao, secao] of [
+    ['Nome do curso *', 'Cadastrar curso', 'Cursos'],
+    ['Nome da disciplina *', 'Cadastrar disciplina', 'Disciplinas'],
+  ]) {
+    await page.getByLabel(label).fill('   ')
+    await page.getByRole('button', { name: botao, exact: true }).click()
+    await expect(
+      page.getByRole('region', { name: secao, exact: true }).getByRole('alert'),
+    ).toContainText('apenas espaços')
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBeTruthy()
+})
