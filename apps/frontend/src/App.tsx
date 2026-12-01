@@ -81,6 +81,8 @@ function Acesso() {
   const labels: Record<Permission, string> = {
     'alunos:consultar': 'Consultar alunos',
     'alunos:cadastrar': 'Cadastrar alunos',
+    'alunos:editar': 'Editar dados dos alunos',
+    'alunos:desativar': 'Desativar alunos',
     'atendimentos:consultar': 'Consultar o histórico de atendimentos',
     'atendimentos:cadastrar': 'Registrar atendimentos',
     'planos:consultar': 'Consultar planos de ação da CLAI',

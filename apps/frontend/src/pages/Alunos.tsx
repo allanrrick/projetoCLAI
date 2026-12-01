@@ -7,6 +7,10 @@ import {
   GraduationCap,
   Plus,
   Search,
+  Pencil,
+  UserX,
+  X,
+  LoaderCircle,
   UserCheck,
   Users,
 } from 'lucide-react'
@@ -16,15 +20,27 @@ import { api } from '../lib/api'
 import { formatDate, initials, normalize } from '../lib/format'
 import { useResource } from '../hooks/useResource'
 import { Empty, Loading, Notice, PageTitle } from '../components/common'
+import { AlunoAutocomplete } from '../components/AlunoAutocomplete'
+import type { Aluno, NovoAluno } from '../types'
 
 export function Alunos() {
   const { can } = useAuth()
   const { data, error, loading, retry } = useResource(api.alunos)
   const location = useLocation()
   const [query, setQuery] = useState('')
+  const [selectedAluno, setSelectedAluno] = useState<Aluno | null>(null)
   const [curso, setCurso] = useState('')
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
+  const [editingAluno, setEditingAluno] = useState<Aluno | null>(null)
+  const [editForm, setEditForm] = useState<NovoAluno>({
+    matricula: '',
+    nome: '',
+    email: null,
+    curso: '',
+  })
+  const [saving, setSaving] = useState(false)
+  const [actionError, setActionError] = useState('')
   const [success, setSuccess] = useState(
     location.state?.success as string | undefined,
   )
@@ -32,7 +48,7 @@ export function Alunos() {
   const cursos = [...new Set(alunos.map((aluno) => aluno.curso))].sort((a, b) =>
     a.localeCompare(b, 'pt-BR'),
   )
-  const filtered = alunos.filter(
+  const filtered = (selectedAluno ? [selectedAluno] : alunos).filter(
     (aluno) =>
       normalize(
         `${aluno.nome} ${aluno.matricula} ${aluno.email || ''}`,
@@ -45,9 +61,85 @@ export function Alunos() {
   const items = filtered.slice((currentPage - 1) * 8, currentPage * 8)
   function reset() {
     setQuery('')
+    setSelectedAluno(null)
     setCurso('')
     setStatus('')
     setPage(1)
+  }
+  function openEdit(aluno: Aluno) {
+    setEditingAluno(aluno)
+    setEditForm({
+      matricula: aluno.matricula,
+      nome: aluno.nome,
+      email: aluno.email,
+      curso: aluno.curso,
+    })
+    setActionError('')
+    setSuccess(undefined)
+  }
+  async function saveEdit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editingAluno) return
+    setSaving(true)
+    setActionError('')
+    try {
+      await api.atualizarAluno(editingAluno.idAluno, {
+        ...editForm,
+        matricula: editForm.matricula.trim(),
+        nome: editForm.nome.trim(),
+        email: editForm.email?.trim() || null,
+        curso: editForm.curso.trim(),
+      })
+      setEditingAluno(null)
+      setSuccess('Dados do aluno atualizados com sucesso.')
+      retry()
+    } catch (reason) {
+      setActionError(
+        reason instanceof Error
+          ? reason.message
+          : 'Não foi possível atualizar o aluno.',
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+  async function deactivate(aluno: Aluno) {
+    const confirmed = window.confirm(
+      `Tem certeza de que deseja desativar o cadastro de ${aluno.nome}?`,
+    )
+    if (!confirmed) return
+    setActionError('')
+    setSuccess(undefined)
+    try {
+      await api.desativarAluno(aluno.idAluno)
+      setSuccess(`O cadastro de ${aluno.nome} foi desativado com sucesso.`)
+      retry()
+    } catch (reason) {
+      setActionError(
+        reason instanceof Error
+          ? reason.message
+          : 'Não foi possível desativar o aluno.',
+      )
+    }
+  }
+  async function reactivate(aluno: Aluno) {
+    const confirmed = window.confirm(
+      `Deseja reativar o cadastro de ${aluno.nome}?`,
+    )
+    if (!confirmed) return
+    setActionError('')
+    setSuccess(undefined)
+    try {
+      await api.reativarAluno(aluno.idAluno)
+      setSuccess(`O cadastro de ${aluno.nome} foi reativado com sucesso.`)
+      retry()
+    } catch (reason) {
+      setActionError(
+        reason instanceof Error
+          ? reason.message
+          : 'Não foi possível reativar o aluno.',
+      )
+    }
   }
   return (
     <>
@@ -76,6 +168,7 @@ export function Alunos() {
           </button>
         </div>
       )}
+      {actionError && <Notice>{actionError}</Notice>}
       {loading ? (
         <Loading />
       ) : error ? (
@@ -139,12 +232,20 @@ export function Alunos() {
             <div className="filter-bar">
               <div className="search-field">
                 <Search size={18} />
-                <input
-                  aria-label="Buscar alunos"
+                <AlunoAutocomplete
+                  id="buscar-alunos"
+                  label="Buscar alunos"
                   placeholder="Buscar por nome, matrícula ou e-mail"
                   value={query}
-                  onChange={(event) => {
-                    setQuery(event.target.value)
+                  selectedId={selectedAluno?.idAluno}
+                  onChange={(value) => {
+                    setQuery(value)
+                    setSelectedAluno(null)
+                    setPage(1)
+                  }}
+                  onSelect={(aluno) => {
+                    setQuery(aluno.nome)
+                    setSelectedAluno(aluno)
                     setPage(1)
                   }}
                 />
@@ -208,7 +309,9 @@ export function Alunos() {
                       <th scope="col">Situação</th>
                       <th scope="col">Cadastro</th>
                       {(can('atendimentos:consultar') ||
-                        can('planos:consultar')) && (
+                        can('planos:consultar') ||
+                        can('alunos:editar') ||
+                        can('alunos:desativar')) && (
                         <th scope="col">
                           <span className="sr-only">Ações</span>
                         </th>
@@ -249,9 +352,44 @@ export function Alunos() {
                           {formatDate(aluno.dataCadastro)}
                         </td>
                         {(can('atendimentos:consultar') ||
-                          can('planos:consultar')) && (
+                          can('planos:consultar') ||
+                          can('alunos:editar') ||
+                          can('alunos:desativar')) && (
                           <td>
                             <div className="row-actions">
+                              {can('alunos:editar') && (
+                                <button
+                                  type="button"
+                                  className="row-action"
+                                  aria-label={`Editar ${aluno.nome}`}
+                                  title="Editar aluno"
+                                  onClick={() => openEdit(aluno)}
+                                >
+                                  <Pencil size={16} />
+                                </button>
+                              )}
+                              {can('alunos:desativar') && aluno.ativo && (
+                                <button
+                                  type="button"
+                                  className="row-action danger-action"
+                                  aria-label={`Desativar ${aluno.nome}`}
+                                  title="Desativar aluno"
+                                  onClick={() => void deactivate(aluno)}
+                                >
+                                  <UserX size={16} />
+                                </button>
+                              )}
+                              {can('alunos:desativar') && !aluno.ativo && (
+                                <button
+                                  type="button"
+                                  className="row-action"
+                                  aria-label={`Reativar ${aluno.nome}`}
+                                  title="Reativar aluno"
+                                  onClick={() => void reactivate(aluno)}
+                                >
+                                  <UserCheck size={16} />
+                                </button>
+                              )}
                               {can('planos:consultar') && (
                                 <Link
                                   to={`/planos-acao?aluno=${aluno.idAluno}`}
@@ -307,6 +445,116 @@ export function Alunos() {
             </div>
           </section>
         </>
+      )}
+      {editingAluno && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !saving)
+              setEditingAluno(null)
+          }}
+        >
+          <section
+            className="edit-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-aluno-title"
+          >
+            <header className="edit-modal-heading">
+              <div>
+                <p className="eyebrow">MANUTENÇÃO CADASTRAL</p>
+                <h2 id="edit-aluno-title">Editar aluno</h2>
+                <p>Atualize os dados cadastrais de {editingAluno.nome}.</p>
+              </div>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Fechar formulário"
+                disabled={saving}
+                onClick={() => setEditingAluno(null)}
+              >
+                <X size={20} />
+              </button>
+            </header>
+            <form onSubmit={saveEdit}>
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="edit-matricula">Matrícula</label>
+                  <input
+                    id="edit-matricula"
+                    required
+                    maxLength={20}
+                    value={editForm.matricula}
+                    onChange={(event) =>
+                      setEditForm({
+                        ...editForm,
+                        matricula: event.target.value,
+                      })
+                    }
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="edit-nome">Nome completo</label>
+                  <input
+                    id="edit-nome"
+                    required
+                    maxLength={150}
+                    value={editForm.nome}
+                    onChange={(event) =>
+                      setEditForm({ ...editForm, nome: event.target.value })
+                    }
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="edit-email">E-mail</label>
+                  <input
+                    id="edit-email"
+                    type="email"
+                    maxLength={150}
+                    value={editForm.email || ''}
+                    onChange={(event) =>
+                      setEditForm({
+                        ...editForm,
+                        email: event.target.value || null,
+                      })
+                    }
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="edit-curso">Curso</label>
+                  <input
+                    id="edit-curso"
+                    required
+                    maxLength={100}
+                    value={editForm.curso}
+                    onChange={(event) =>
+                      setEditForm({ ...editForm, curso: event.target.value })
+                    }
+                  />
+                </div>
+              </div>
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={saving}
+                  onClick={() => setEditingAluno(null)}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="button primary"
+                  disabled={saving}
+                >
+                  {saving && <LoaderCircle size={17} className="spin" />}
+                  {saving ? 'Salvando…' : 'Salvar alterações'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
       )}
     </>
   )

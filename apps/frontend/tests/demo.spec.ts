@@ -9,7 +9,7 @@ test('lista alunos e combina busca, curso e situação', async ({ page }) => {
     page.getByText('Demonstração com dados fictícios.', { exact: false }),
   ).toBeVisible()
   await page
-    .getByRole('textbox', { name: 'Buscar alunos' })
+    .getByRole('combobox', { name: 'Buscar alunos' })
     .fill('ana oliveira')
   await expect(page.locator('tbody tr')).toHaveCount(1)
   await page
@@ -75,7 +75,8 @@ test('registra atendimento com anexo no aluno correto e consulta o histórico', 
   page,
 }) => {
   await page.goto('/atendimentos/novo?aluno=3')
-  await expect(page.getByLabel('Aluno *')).toHaveValue('3')
+  await expect(page.getByLabel('Aluno *')).toHaveValue('Clara Lima (exemplo)')
+  await expect(page.locator('input[name="idAluno"]')).toHaveValue('3')
   await page.getByLabel('Data *').fill('2026-10-15')
   await page.getByLabel('Hora *').fill('11:30')
   await page
@@ -374,6 +375,50 @@ test('acessa planos de ação pela lista de alunos, valida condicionais e separa
   await expect(
     page.getByText('Ainda não há planos de ação para este aluno'),
   ).toBeVisible()
+})
+
+test('seleciona aluno na tabela e no atendimento usando as sugestões', async ({
+  page,
+}) => {
+  await page.goto('/alunos')
+  const busca = page.getByRole('combobox', { name: 'Buscar alunos' })
+  await busca.fill('Cla')
+  await expect(page.getByRole('option', { name: /DEMO003/ })).toBeVisible()
+  await busca.press('ArrowDown')
+  await busca.press('Enter')
+  await expect(page.locator('tbody tr')).toHaveCount(1)
+  await expect(page.locator('tbody')).toContainText('DEMO003')
+  await page.goto('/atendimentos/novo')
+  await page.getByRole('combobox', { name: 'Aluno *', exact: true }).fill('Bru')
+  await page.getByRole('option', { name: /DEMO002/ }).click()
+  await expect(page.locator('input[name="idAluno"]')).toHaveValue('2')
+  await page.getByLabel('Data *').fill('2026-11-13')
+  await page.getByLabel('Hora *').fill('10:00')
+  await page
+    .getByLabel('Observações *')
+    .fill('Atendimento selecionado pela busca.')
+  await page.getByRole('button', { name: 'Registrar atendimento' }).click()
+  await expect(page).toHaveURL(/historico\?aluno=2/)
+  await expect(page.locator('.timeline')).toContainText(
+    'Atendimento selecionado pela busca.',
+  )
+})
+
+test('sugestões de alunos mantêm a seleção em tela pequena', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/atendimentos/novo')
+  const busca = page.getByRole('combobox', { name: 'Aluno *', exact: true })
+  await busca.fill('ana')
+  await page.getByRole('option', { name: /DEMO001/ }).click()
+  await expect(page.locator('input[name="idAluno"]')).toHaveValue('1')
+  await expect(busca).toHaveValue('Ana Oliveira (exemplo)')
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBeTruthy()
 })
 
 test('cadastra cursos e disciplinas e impede duplicidade de nomes', async ({
