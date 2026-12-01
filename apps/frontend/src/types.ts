@@ -1,6 +1,8 @@
 export type Permission =
   | 'alunos:consultar'
   | 'alunos:cadastrar'
+  | 'alunos:editar'
+  | 'alunos:desativar'
   | 'atendimentos:consultar'
   | 'atendimentos:cadastrar'
   | 'planos:consultar'
@@ -31,6 +33,14 @@ export type Aluno = {
 }
 export type NovoAluno = Pick<Aluno, 'matricula' | 'nome' | 'curso'> & {
   email: string | null
+}
+export type Curso = {
+  idCurso: number
+  nome: string
+}
+export type Disciplina = {
+  idDisciplina: number
+  nome: string
 }
 export type Documento = { id: string; nome: string; url?: string }
 export type Atendimento = {

@@ -1,6 +1,8 @@
 import type {
   Aluno,
   Atendimento,
+  Curso,
+  Disciplina,
   Documento,
   HistoricoParams,
   NovoAluno,
@@ -151,11 +153,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       403: 'Você não tem permissão para realizar esta ação.',
       404: detail || 'Este recurso ainda não está disponível no servidor.',
       409:
-        path === '/alunos'
+        detail ||
+        (path === '/alunos'
           ? 'Já existe um aluno com esta matrícula ou e-mail.'
           : path === '/auth/cadastro'
             ? 'Já existe um usuário com este e-mail.'
-            : 'Já existe um registro com estes dados.',
+            : 'Já existe um registro com estes dados.'),
       413: 'Os documentos excedem o tamanho permitido.',
     }
     if (
@@ -216,10 +219,10 @@ export const api = {
     if (!demo) await request<void>('/auth/logout', { method: 'POST' })
     currentSession = null
   },
-  async alunos(): Promise<Aluno[]> {
+  async alunos(signal?: AbortSignal): Promise<Aluno[]> {
     const result = demo
       ? (await demo).getAlunos()
-      : await request<Aluno[]>('/alunos')
+      : await request<Aluno[]>('/alunos', { signal })
     if (!Array.isArray(result))
       throw new ApiError('Não foi possível carregar a lista de alunos.')
     return result
@@ -230,6 +233,60 @@ export const api = {
       : request<Aluno>('/alunos', {
           method: 'POST',
           body: JSON.stringify(input),
+        })
+  },
+
+  async atualizarAluno(id: number, input: NovoAluno): Promise<Aluno> {
+    return demo
+      ? (await demo).atualizarAluno(id, input)
+      : request<Aluno>(`/alunos/${id}`, {
+          method: 'PUT',
+          body: JSON.stringify(input),
+        })
+  },
+
+  async desativarAluno(id: number): Promise<void> {
+    if (demo) return (await demo).desativarAluno(id)
+    await request<unknown>(`/alunos/${id}`, { method: 'DELETE' })
+  },
+
+  async reativarAluno(id: number): Promise<void> {
+    if (demo) return (await demo).reativarAluno(id)
+    await request<unknown>(`/alunos/${id}/reativar`, {
+      method: 'PATCH',
+    })
+  },
+
+  async cursos(signal?: AbortSignal): Promise<Curso[]> {
+    const result = demo
+      ? (await demo).getCursos()
+      : await request<Curso[]>('/academico/cursos', { signal })
+    if (!Array.isArray(result))
+      throw new ApiError('Não foi possível carregar os cursos.')
+    return result
+  },
+  async cadastrarCurso(nome: string): Promise<Curso> {
+    return demo
+      ? (await demo).cadastrarCurso(nome)
+      : request<Curso>('/academico/cursos', {
+          method: 'POST',
+          body: JSON.stringify({ nome }),
+        })
+  },
+  async disciplinas(signal?: AbortSignal): Promise<Disciplina[]> {
+    const result = demo
+      ? (await demo).getDisciplinas()
+      : await request<Disciplina[]>('/academico/disciplinas', { signal })
+    if (!Array.isArray(result))
+      throw new ApiError('Não foi possível carregar as disciplinas.')
+    return result
+  },
+  async cadastrarDisciplina(nome: string): Promise<Disciplina> {
+    return demo
+      ? (await demo).cadastrarDisciplina(nome)
+      : request<Disciplina>('/academico/disciplinas', {
+          method: 'POST',
+          body: JSON.stringify({ nome }),
         })
   },
   async atendimentos(
