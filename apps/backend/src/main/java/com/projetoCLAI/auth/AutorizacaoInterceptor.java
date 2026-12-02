@@ -127,6 +127,11 @@ public class AutorizacaoInterceptor implements HandlerInterceptor {
             };
         }
 
+        if (uri.startsWith("/relatorios") || uri.startsWith("/aluno/") || uri.startsWith("/documentos/")) {
+            if (uri.startsWith("/documentos/plano/")) return "planos:consultar";
+            return "GET".equals(metodo) || "HEAD".equals(metodo) ? "atendimentos:consultar" : "atendimentos:cadastrar";
+        }
+
         if (uri.startsWith("/alunos")) {
 
             return switch (metodo) {

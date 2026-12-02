@@ -17,10 +17,16 @@ import java.util.List;
 public class RelatorioAcompanhamentoController {
 
     private final RelatorioAcompanhamentoService relatorioService;
+    private final com.projetoCLAI.relatorio.service.RelatorioDocumentoService documentos;
+    private final com.projetoCLAI.atendimento.FileStorageService storage;
 
     public RelatorioAcompanhamentoController(
-            RelatorioAcompanhamentoService relatorioService) {
+            RelatorioAcompanhamentoService relatorioService,
+            com.projetoCLAI.relatorio.service.RelatorioDocumentoService documentos,
+            com.projetoCLAI.atendimento.FileStorageService storage) {
         this.relatorioService = relatorioService;
+        this.documentos = documentos;
+        this.storage = storage;
     }
 
     @PostMapping
@@ -47,5 +53,20 @@ public class RelatorioAcompanhamentoController {
         return ResponseEntity.ok(
                 relatorioService.buscarPorId(id)
         );
+    }
+    @PostMapping(value = "/{id}/documentos", consumes = "multipart/form-data")
+    public ResponseEntity<?> anexar(@PathVariable Long id,
+            @RequestParam("documentos") List<org.springframework.web.multipart.MultipartFile> arquivos) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(documentos.anexar(id, arquivos));
+    }
+
+    @GetMapping("/{id}/documentos/{documentoId}")
+    public ResponseEntity<org.springframework.core.io.Resource> baixar(@PathVariable Long id, @PathVariable Long documentoId) {
+        var documento = documentos.buscar(id, documentoId);
+        return ResponseEntity.ok().contentType(org.springframework.http.MediaType.parseMediaType(documento.getTipo()))
+                .header("Content-Disposition", org.springframework.http.ContentDisposition.attachment()
+                        .filename(documento.getNome(), java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(storage.carregar(documento.getArquivo()));
     }
 }

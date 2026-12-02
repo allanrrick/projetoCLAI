@@ -1,6 +1,7 @@
 package com.projetoCLAI.aluno;
 
 import com.projetoCLAI.atendimento.Atendimento;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.projetoCLAI.relatorio.RelatorioAcompanhamento;
 import jakarta.persistence.*;
 
@@ -9,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "aluno", schema = "public")
+@Table(name = "alunos", schema = "public")
 public class Aluno {
 
     @Id
@@ -92,6 +93,7 @@ public class Aluno {
         return dataCadastro != null ? dataCadastro : LocalDate.now();
     }
 
+    @JsonIgnore
     public List<Atendimento> getAtendimentos() {
         return atendimentos;
     }

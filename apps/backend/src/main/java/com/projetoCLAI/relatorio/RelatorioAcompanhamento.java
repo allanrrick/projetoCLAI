@@ -69,6 +69,12 @@ public class RelatorioAcompanhamento {
             orphanRemoval = true)
     private List<RelatorioHabilidade> habilidades = new ArrayList<>();
 
+    @OneToMany(mappedBy = "relatorio", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id ASC")
+    private List<RelatorioDocumento> documentos = new ArrayList<>();
+
+    public List<RelatorioDocumento> getDocumentos() { return documentos; }
+
     public List<RelatorioAspecto> getAspectos() {
         return aspectos;
     }

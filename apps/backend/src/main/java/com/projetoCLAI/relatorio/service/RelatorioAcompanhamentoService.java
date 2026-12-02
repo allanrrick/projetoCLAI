@@ -34,7 +34,7 @@ public class RelatorioAcompanhamentoService {
     public RelatorioAcompanhamento cadastrar(CriarRelatorioDTO dto) {
 
         Aluno aluno = alunoRepository.findById(dto.alunoId())
-                .orElseThrow(() -> new RuntimeException("Aluno não encontrado."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aluno não encontrado."));
 
         RelatorioAcompanhamento relatorio = new RelatorioAcompanhamento();
 
@@ -93,14 +93,24 @@ public class RelatorioAcompanhamentoService {
 
         @Transactional(readOnly = true)
         public List<RelatorioAcompanhamento> listarTodos() {
-            return relatorioRepository.findAll();
+            var items = relatorioRepository.findAll();
+            items.forEach(this::carregarRelacionamentos);
+            return items;
         }
 
     @Transactional(readOnly = true)
     public RelatorioAcompanhamento buscarPorId(Long id) {
-        return relatorioRepository.findById(id)
+        var relatorio = relatorioRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND
                 ));
+        carregarRelacionamentos(relatorio);
+        return relatorio;
+    }
+
+    private void carregarRelacionamentos(RelatorioAcompanhamento item) {
+        item.getAspectos().size();
+        item.getHabilidades().size();
+        item.getDocumentos().size();
     }
 }
