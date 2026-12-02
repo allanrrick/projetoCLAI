@@ -1,3 +1,4 @@
+import { PdfButton } from '../components/PdfButton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { BookOpenCheck, Plus, Trash2 } from 'lucide-react'
@@ -314,6 +315,7 @@ export function PeiPage() {
                       <BookOpenCheck size={16} />
                     </span>
                     <article>
+                      <PdfButton tipo="pei" id={item.id} />
                       <div className="timeline-header">
                         <h3>Período letivo {item.periodoLetivo}</h3>
                         <span>{formatDate(item.dataCriacao)}</span>

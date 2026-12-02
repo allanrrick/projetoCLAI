@@ -4,9 +4,11 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { formatDate, initials, safeDocumentUrl } from '../lib/format'
 import { useResource } from '../hooks/useResource'
+import { useHistoricoPaginado } from '../hooks/useHistoricoPaginado'
+import { PdfButton } from '../components/PdfButton'
 import { useAuth } from '../context'
 import { Empty, Loading, Notice, PageTitle } from '../components/common'
-import type { Aluno, Atendimento } from '../types'
+import type { Aluno } from '../types'
 
 export function Historico() {
   const [params, setParams] = useSearchParams()
@@ -100,13 +102,20 @@ function StudentHistory({ aluno }: { aluno: Aluno }) {
     return () => window.clearTimeout(timeout)
   }, [query])
   const load = useCallback(
-    (signal: AbortSignal) =>
+    (page: number, signal: AbortSignal) =>
       invalidDates
-        ? Promise.resolve<Atendimento[]>([])
-        : api.atendimentos(
+        ? Promise.resolve({
+            content: [],
+            number: 0,
+            size: 20,
+            totalElements: 0,
+            last: true,
+          })
+        : api.historicoPaginado(
             aluno.idAluno,
             aluno.matricula,
             { q: debouncedQuery, inicio: start, fim: end, ordem: sort },
+            page,
             signal,
           ),
     [
@@ -119,11 +128,20 @@ function StudentHistory({ aluno }: { aluno: Aluno }) {
       invalidDates,
     ],
   )
-  const { data, loading, error, retry } = useResource(load)
+  const {
+    items: atendimentos,
+    total,
+    loading,
+    loadingMore,
+    last,
+    moreError,
+    error,
+    retry,
+    loadMore,
+  } = useHistoricoPaginado(load)
   const [success, setSuccess] = useState(
     location.state?.success as string | undefined,
   )
-  const atendimentos = data || []
   const historyLoading = loading || query.trim() !== debouncedQuery
   const hasFilters = Boolean(debouncedQuery || start || end)
   function reset() {
@@ -230,8 +248,8 @@ function StudentHistory({ aluno }: { aluno: Aluno }) {
         <p className="result-count" aria-live="polite" aria-atomic="true">
           {!historyLoading && !error && !invalidDates && (
             <>
-              {atendimentos.length}{' '}
-              {atendimentos.length === 1
+              {total}{' '}
+              {total === 1
                 ? 'atendimento encontrado'
                 : 'atendimentos encontrados'}
             </>
@@ -278,6 +296,7 @@ function StudentHistory({ aluno }: { aluno: Aluno }) {
                       Registrado por {item.profissional}
                     </p>
                     <p className="observations">{item.observacoes}</p>
+                    <PdfButton tipo="atendimento" id={item.idAtendimento} />
                     {item.documentos.length > 0 && (
                       <ul className="attachments">
                         {item.documentos.map((doc) => {
@@ -305,6 +324,16 @@ function StudentHistory({ aluno }: { aluno: Aluno }) {
                 </li>
               ))}
             </ol>
+            {moreError && <Notice>{moreError}</Notice>}
+            {!last && (
+              <button
+                className="button secondary"
+                disabled={loadingMore}
+                onClick={loadMore}
+              >
+                {loadingMore ? 'Carregando…' : 'Carregar mais atendimentos'}
+              </button>
+            )}
           </>
         )}
       </section>

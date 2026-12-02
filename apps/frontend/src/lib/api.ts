@@ -5,6 +5,9 @@ import type {
   Disciplina,
   Documento,
   HistoricoParams,
+  PaginaHistorico,
+  PerfilAluno,
+  DocumentoAluno,
   NovoAluno,
   NovoAtendimento,
   NovoPea,
@@ -22,6 +25,12 @@ import type {
 export const isDemo = import.meta.env.VITE_DEMO_MODE === 'true'
 const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 let currentSession: Session | null = null
+
+export function resourceUrl(path: string): string {
+  return path.startsWith('/') && !path.startsWith('//')
+    ? `${base}${path}`
+    : path
+}
 
 export class ApiError extends Error {
   status: number
@@ -98,9 +107,16 @@ function mapAtendimento(
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+  responseType: 'json' | 'blob' = 'json',
+): Promise<T> {
   const headers = new Headers(options.headers)
-  headers.set('Accept', 'application/json')
+  headers.set(
+    'Accept',
+    responseType === 'blob' ? 'application/pdf' : 'application/json',
+  )
   if (options.body && !(options.body instanceof FormData))
     headers.set('Content-Type', 'application/json')
   if (options.method && options.method !== 'GET' && currentSession?.csrfToken) {
@@ -153,12 +169,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       403: 'Você não tem permissão para realizar esta ação.',
       404: detail || 'Este recurso ainda não está disponível no servidor.',
       409:
-        detail ||
-        (path === '/alunos'
+        path === '/alunos'
           ? 'Já existe um aluno com esta matrícula ou e-mail.'
-          : path === '/auth/cadastro'
-            ? 'Já existe um usuário com este e-mail.'
-            : 'Já existe um registro com estes dados.'),
+          : path === '/academico/cursos'
+            ? 'Já existe um curso com este nome.'
+            : path === '/academico/disciplinas'
+              ? 'Já existe uma disciplina com este nome.'
+              : detail || 'Já existe um registro com estes dados.',
       413: 'Os documentos excedem o tamanho permitido.',
     }
     if (
@@ -178,6 +195,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     )
   }
   if (response.status === 204) return undefined as T
+  if (responseType === 'blob') {
+    if (!contentType.includes('application/pdf'))
+      throw new ApiError('O servidor não retornou um PDF válido.')
+    return (await response.blob()) as T
+  }
   if (!isJson) {
     throw new ApiError(
       'O servidor retornou uma resposta inesperada. Tente entrar novamente.',
@@ -311,6 +333,164 @@ export const api = {
       throw new ApiError('Não foi possível carregar o histórico.')
     return result.map((item) => mapAtendimento(item, idAluno))
   },
+  async historicoPaginado(
+    idAluno: number,
+    matricula: string,
+    params: HistoricoParams,
+    page: number,
+    signal?: AbortSignal,
+  ): Promise<PaginaHistorico> {
+    const size = 20
+    if (demo) {
+      const items = (await demo).getAtendimentos(idAluno, params)
+      return {
+        content: items.slice(page * size, (page + 1) * size),
+        number: page,
+        size,
+        totalElements: items.length,
+        last: (page + 1) * size >= items.length,
+      }
+    }
+    const query = new URLSearchParams({
+      page: String(page),
+      size: String(size),
+    })
+    if (params.q?.trim()) query.set('q', params.q.trim())
+    if (params.inicio) query.set('inicio', params.inicio)
+    if (params.fim) query.set('fim', params.fim)
+    if (params.ordem) query.set('ordem', params.ordem)
+    const raw = await request<
+      Record<string, unknown> | Record<string, unknown>[]
+    >(`/atendimentos/${encodeURIComponent(matricula)}?${query}`, { signal })
+    // Compatibilidade com servidores anteriores durante a atualização do contrato.
+    if (Array.isArray(raw))
+      return {
+        content: raw.map((item) => mapAtendimento(item, idAluno)),
+        number: page,
+        size,
+        totalElements: raw.length,
+        last: true,
+      }
+    if (
+      !Array.isArray(raw.content) ||
+      typeof raw.totalElements !== 'number' ||
+      typeof raw.last !== 'boolean'
+    )
+      throw new ApiError('Não foi possível carregar o histórico.')
+    return {
+      content: raw.content.map((item) => mapAtendimento(item, idAluno)),
+      number: Number(raw.number),
+      size: Number(raw.size),
+      totalElements: raw.totalElements,
+      last: raw.last,
+    }
+  },
+  async perfilAluno(id: number, signal?: AbortSignal): Promise<PerfilAluno> {
+    if (!demo) {
+      const perfil = await request<PerfilAluno>(`/documentos/aluno/${id}`, {
+        signal,
+      })
+      return {
+        ...perfil,
+        documentos: perfil.documentos.map((doc) => ({
+          ...doc,
+          url: resourceUrl(doc.url),
+        })),
+      }
+    }
+    const data = await demo
+    const aluno = data.getAlunos().find((item) => item.idAluno === id)
+    if (!aluno) throw new ApiError('Aluno não encontrado.', 404)
+    const documentos: DocumentoAluno[] = []
+    const append = (
+      tipo: DocumentoAluno['tipo'],
+      docId: number,
+      nome: string,
+      date: string,
+    ) =>
+      documentos.push({
+        id: `${tipo}-${docId}`,
+        tipo,
+        nome,
+        data: date,
+        url: '',
+      })
+    data
+      .getRelatorios()
+      .filter((item) => item.alunoId === id)
+      .forEach((item) => {
+        append(
+          'relatorio',
+          item.id,
+          `Relatório · ${item.componenteCurricular}`,
+          item.dataRelatorio,
+        )
+        item.documentos?.forEach((doc) =>
+          documentos.push({
+            id: `anexo-${doc.id}`,
+            tipo: 'anexo',
+            nome: doc.nome,
+            data: item.dataRelatorio,
+            url: doc.url || '',
+          }),
+        )
+      })
+    data
+      .getPeis(aluno.matricula)
+      .forEach((item) =>
+        append('pei', item.id, `PEI · ${item.periodoLetivo}`, item.dataCriacao),
+      )
+    data
+      .getPeas(aluno.matricula)
+      .forEach((item) =>
+        append('pea', item.id, `PEA · ${item.disciplina}`, item.dataCriacao),
+      )
+    data
+      .getPlanosAcao(id)
+      .forEach((item) =>
+        append('plano', item.idPlano, 'Plano de ação', item.dataDocumento),
+      )
+    const atendimentos = data.getAtendimentos(id)
+    atendimentos.forEach((item) =>
+      item.documentos.forEach((doc) =>
+        documentos.push({
+          id: `atendimento-${doc.id}`,
+          tipo: 'anexo',
+          nome: doc.nome,
+          data: item.data,
+          url: doc.url || '',
+        }),
+      ),
+    )
+    documentos.sort((a, b) => b.data.localeCompare(a.data))
+    return {
+      aluno,
+      totalAtendimentos: atendimentos.length,
+      totalDocumentos: documentos.length,
+      documentos,
+    }
+  },
+  async exportarPdf(tipo: string, id: number): Promise<Blob> {
+    return request<Blob>(
+      `/documentos/${encodeURIComponent(tipo)}/${id}/pdf`,
+      {},
+      'blob',
+    )
+  },
+  async anexarRelatorio(id: number, arquivos: File[]): Promise<Documento[]> {
+    if (demo) return (await demo).anexarRelatorio(id, arquivos)
+    const form = new FormData()
+    arquivos.forEach((file) => form.append('documentos', file))
+    const docs = await request<{ id: number; nome: string; url: string }[]>(
+      `/relatorios/${id}/documentos`,
+      { method: 'POST', body: form },
+    )
+    return docs.map((doc) => ({
+      id: String(doc.id),
+      nome: doc.nome,
+      url: resourceUrl(doc.url),
+    }))
+  },
   async cadastrarAtendimento(input: NovoAtendimento): Promise<Atendimento> {
     if (demo) return (await demo).cadastrarAtendimento(input)
     const { documentos, matricula, data, hora, observacoes, idAluno } = input
@@ -334,7 +514,14 @@ export const api = {
       : await request<RelatorioAcompanhamento[]>('/relatorios')
     if (!Array.isArray(result))
       throw new ApiError('Não foi possível carregar os relatórios.')
-    return result
+    return result.map((item) => ({
+      ...item,
+      documentos: item.documentos?.map((doc) => ({
+        ...doc,
+        id: String(doc.id),
+        url: doc.url ? resourceUrl(doc.url) : undefined,
+      })),
+    }))
   },
   async cadastrarRelatorio(
     input: NovoRelatorio,

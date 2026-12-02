@@ -1,3 +1,5 @@
+import { RelatorioAnexos } from '../components/RelatorioAnexos'
+import { PdfButton } from '../components/PdfButton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { FileCheck2, Plus, Trash2 } from 'lucide-react'
@@ -13,7 +15,11 @@ import type {
   RelatorioAspecto,
 } from '../types'
 
-const OPCOES_ASPECTOS: { grupo: GrupoAspecto; titulo: string; opcoes: string[] }[] = [
+const OPCOES_ASPECTOS: {
+  grupo: GrupoAspecto
+  titulo: string
+  opcoes: string[]
+}[] = [
   {
     grupo: 'RELACIONAMENTO',
     titulo: 'Aspectos de relacionamento',
@@ -72,7 +78,10 @@ export function Relatorios() {
     retry,
   } = useResource(api.alunos)
   const [relatorios, setRelatorios] = useState<RelatorioAcompanhamento[]>([])
-  const [loadingRelatorios, setLoadingRelatorios] = useState(true)
+  const [loadedRevision, setLoadedRevision] = useState(-1)
+  const [relatoriosError, setRelatoriosError] = useState('')
+  const [revision, setRevision] = useState(0)
+  const loadingRelatorios = loadedRevision !== revision
   const [alunoId, setAlunoId] = useState(params.get('aluno') || '')
   const [aspectosSelecionados, setAspectosSelecionados] = useState<
     RelatorioAspecto[]
@@ -93,18 +102,26 @@ export function Relatorios() {
     api
       .relatorios()
       .then((items) => {
-        if (active) setRelatorios(items)
+        if (active) {
+          setRelatorios(items)
+          setRelatoriosError('')
+        }
       })
-      .catch(() => {
-        if (active) setRelatorios([])
+      .catch((reason: unknown) => {
+        if (active)
+          setRelatoriosError(
+            reason instanceof Error
+              ? reason.message
+              : 'Não foi possível carregar os relatórios.',
+          )
       })
       .finally(() => {
-        if (active) setLoadingRelatorios(false)
+        if (active) setLoadedRevision(revision)
       })
     return () => {
       active = false
     }
-  }, [])
+  }, [revision])
 
   function toggleAspecto(grupo: GrupoAspecto, opcao: string) {
     setAspectosSelecionados((prev) => {
@@ -112,17 +129,12 @@ export function Relatorios() {
         (item) => item.grupo === grupo && item.opcao === opcao,
       )
       return exists
-        ? prev.filter(
-            (item) => !(item.grupo === grupo && item.opcao === opcao),
-          )
+        ? prev.filter((item) => !(item.grupo === grupo && item.opcao === opcao))
         : [...prev, { grupo, opcao }]
     })
   }
 
-  function updateHabilidade(
-    index: number,
-    patch: Partial<HabilidadeDraft>,
-  ) {
+  function updateHabilidade(index: number, patch: Partial<HabilidadeDraft>) {
     setHabilidades((prev) =>
       prev.map((item, i) => (i === index ? { ...item, ...patch } : item)),
     )
@@ -554,6 +566,16 @@ export function Relatorios() {
             </div>
             {loadingRelatorios ? (
               <Loading />
+            ) : relatoriosError ? (
+              <>
+                <Notice>{relatoriosError}</Notice>
+                <button
+                  className="button secondary"
+                  onClick={() => setRevision((value) => value + 1)}
+                >
+                  Tentar novamente
+                </button>
+              </>
             ) : relatoriosVisiveis.length === 0 ? (
               <Empty title="Nenhum relatório registrado">
                 Preencha o formulário acima para registrar o primeiro relatório
@@ -571,6 +593,7 @@ export function Relatorios() {
                         <FileCheck2 size={16} />
                       </span>
                       <article>
+                        <PdfButton tipo="relatorio" id={item.id} />
                         <div className="timeline-header">
                           <h3>
                             {item.componenteCurricular} · {item.periodoLetivo}
@@ -587,7 +610,9 @@ export function Relatorios() {
                         {item.aspectos?.length > 0 && (
                           <ul className="attachments">
                             {item.aspectos.map((aspecto, idx) => (
-                              <li key={`${aspecto.grupo}-${aspecto.opcao}-${idx}`}>
+                              <li
+                                key={`${aspecto.grupo}-${aspecto.opcao}-${idx}`}
+                              >
                                 {aspecto.opcao}
                               </li>
                             ))}
@@ -605,6 +630,19 @@ export function Relatorios() {
                             ))}
                           </ul>
                         )}
+                        <RelatorioAnexos
+                          id={item.id}
+                          documentos={item.documentos}
+                          onUpdate={(docs) =>
+                            setRelatorios((current) =>
+                              current.map((relatorio) =>
+                                relatorio.id === item.id
+                                  ? { ...relatorio, documentos: docs }
+                                  : relatorio,
+                              ),
+                            )
+                          }
+                        />
                       </article>
                     </li>
                   )

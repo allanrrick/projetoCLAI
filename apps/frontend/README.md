@@ -63,49 +63,58 @@ Todas as chamadas partem de `VITE_API_BASE_URL` (padrão `/api`), usam cookies d
 ### Atendimentos (`/atendimentos`)
 
 - `POST /atendimentos`: recebe `multipart/form-data` com `matricula`, `data`, `hora`, `observacoes` e `documento` opcional (requer `atendimentos:cadastrar`).
-- `GET /atendimentos/{matricula}`: retorna o histórico do aluno como uma lista de `HistoricoAtendimentoDTO` (requer `atendimentos:consultar`).
+- `GET /atendimentos/{matricula}`: retorna páginas do histórico quando `page` é informado (ou a lista legada sem esse parâmetro) (requer `atendimentos:consultar`).
 - `GET /atendimentos/documentos/{nomeFicheiro}`: realiza o download do documento anexado (requer `atendimentos:consultar`).
 
-#### Consulta do histórico
+#### Consulta paginada do histórico
 
-Todos os parâmetros de consulta são opcionais:
+A interface usa `GET /atendimentos/{matricula}?page=0&size=20`. `page` começa em zero; `size` aceita de 1 a 100. A filtragem, ordenação e paginação acontecem no banco, antes de devolver os registros.
 
-| Parâmetro | Formato         | Comportamento                                                                                                                                                                                                                                   |
-| --------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `q`       | Texto           | Busca em observações, profissional e nome do anexo, sem diferenciar maiúsculas, minúsculas ou acentos. Espaços externos são removidos; texto vazio ou só com espaços é ignorado. O diretório e o prefixo UUID do anexo não participam da busca. |
-| `inicio`  | `yyyy-MM-dd`    | Inclui atendimentos a partir desta data, inclusive.                                                                                                                                                                                             |
-| `fim`     | `yyyy-MM-dd`    | Inclui atendimentos até esta data, inclusive.                                                                                                                                                                                                   |
-| `ordem`   | `asc` ou `desc` | Ordena por data e depois por hora. O padrão é `desc` (mais recentes primeiro).                                                                                                                                                                  |
-
-Busca, período e ordenação podem ser combinados. É possível informar somente uma das datas ou consultar um único dia com `inicio` igual a `fim`.
+| Parâmetro       | Comportamento                                                                                                                            |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `q`             | Busca em observações, profissional e nome do anexo, sem diferenciar maiúsculas ou acentos. Diretório e prefixo UUID não entram na busca. |
+| `inicio`, `fim` | Datas ISO `yyyy-MM-dd`, inclusivas; podem ser combinadas ou usadas isoladamente.                                                         |
+| `ordem`         | `asc` ou `desc` (padrão), por data, hora e ID como desempate estável.                                                                    |
+| `page`, `size`  | Página e tamanho da consulta limitada no servidor.                                                                                       |
 
 ```http
-GET /atendimentos/API001?q=orientacao&inicio=2026-10-01&fim=2026-10-31&ordem=asc
+GET /atendimentos/API001?page=0&size=20&q=orientacao&inicio=2026-10-01&fim=2026-10-31&ordem=asc
 ```
-
-Resposta `200 OK`:
 
 ```json
-[
-  {
-    "id": 42,
-    "data": "2026-10-15",
-    "hora": "09:30",
-    "observacoes": "Orientação sobre recursos de acessibilidade.",
-    "profissional": "Profissional CLAI",
-    "documentoUrl": null
-  }
-]
+{
+  "content": [
+    {
+      "id": 42,
+      "data": "2026-10-15",
+      "hora": "09:30",
+      "observacoes": "Orientação sobre recursos de acessibilidade.",
+      "profissional": "Profissional CLAI",
+      "documentoUrl": null
+    }
+  ],
+  "number": 0,
+  "size": 20,
+  "totalElements": 1,
+  "last": true
+}
 ```
 
-O contrato contém somente `id`, `data`, `hora`, `observacoes`, `profissional` e `documentoUrl`. Um anexo ausente é representado por `documentoUrl: null`.
+Histórico vazio: `content: []`, `totalElements: 0`, `last: true`. Matrícula inexistente retorna `404`; parâmetros inválidos retornam `400`; ausência de sessão retorna `401`; perfil sem permissão retorna `403`. Para compatibilidade com clientes antigos, omitir `page` ainda devolve a lista anterior. A interface sempre solicita páginas.
 
-- Aluno existente sem atendimentos ou consulta sem correspondências: `200 OK` com `[]`.
-- Matrícula inexistente: `404 Not Found`.
-- Data inválida, período com `fim` anterior a `inicio` ou ordem diferente de `asc`/`desc`: `400 Bad Request`. O período invertido retorna a mensagem "A data final deve ser igual ou posterior à data inicial." no campo `detail` de `application/problem+json`.
-- Sem sessão: `401 Unauthorized`. Sem a permissão `atendimentos:consultar`: `403 Forbidden`.
+A timeline exibe as observações desde o primeiro atendimento. “Carregar mais atendimentos” acrescenta páginas sem duplicação; erros preservam os registros já exibidos e permitem repetir a página. A busca aguarda 300 ms após a digitação. Trocar aluno, filtros ou ordenação reinicia na primeira página e cancela requisições antigas.
 
-A timeline preserva a ordem recebida do servidor. A busca aguarda 300 ms após a última alteração; mudanças nos filtros refazem a consulta e cancelam a requisição anterior. O modo de demonstração aplica os mesmos filtros e ordenação em memória.
+### Perfil, relatórios e PDF
+
+- `/alunos/:id`: perfil com dados cadastrais, indicadores, documentos e atalhos para atendimento, relatório, PEI, PEA e plano de ação, já vinculados ao aluno.
+- `GET /documentos/aluno/{id}`: dados do perfil, total de atendimentos, total de documentos e links dos documentos/anexos. Requer `atendimentos:consultar`.
+- `POST /relatorios/{id}/documentos`: envio multipart no campo `documentos`; até 5 PDF, PNG ou JPEG de 10 MB cada por envio. Requer sessão, `atendimentos:cadastrar` e CSRF. O servidor valida extensão, assinatura e tamanho.
+- `GET /relatorios/{id}/documentos/{documentoId}`: download; verifica se o documento pertence ao relatório solicitado.
+- `GET /documentos/{tipo}/{id}/pdf`: exporta relatório (`relatorio`), PEI (`pei`), PEA (`pea`), plano (`plano`) e atendimento (`atendimento`). Também converte anexos de imagem (`anexo-relatorio`, `anexo-atendimento`) para PDF; anexos PDF são preservados. Requer permissão de consulta correspondente.
+
+Os PDFs incluem identificação e conteúdo do documento, texto em português, quebra de linhas e múltiplas páginas. Os downloads usam a sessão atual. Anexos permanecem associados ao relatório e aparecem novamente após recarregar. A demonstração guarda anexos somente em memória; exportação PDF requer conexão ao backend.
+
+Para executar em outra origem, configure `ALLOWED_ORIGINS` no backend com os endereços da interface, separados por vírgula. No compose, a lista acompanha automaticamente `FRONTEND_PORT`.
 
 ## Validação
 
@@ -118,4 +127,4 @@ npm run format:check
 npm run test:e2e
 ```
 
-Os testes de integração do histórico no backend usam o perfil `test` com H2 em memória, isolado do Supabase. Em `apps/backend`, execute `.\mvnw.cmd verify` com JDK 21 para validar o backend.
+Os testes de integração do histórico no backend usam o perfil `test` com H2 em memória, isolado do banco PostgreSQL. Em `apps/backend`, execute `.\mvnw.cmd verify` com JDK 21 para validar o backend.

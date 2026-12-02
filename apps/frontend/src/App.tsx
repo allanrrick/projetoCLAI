@@ -30,6 +30,7 @@ import { initials } from './lib/format'
 import type { Permission, Session } from './types'
 import { Auth, useAuth } from './context'
 import { Empty, Loading, Notice, PageTitle } from './components/common'
+import { PerfilAluno } from './pages/PerfilAluno'
 import { Alunos } from './pages/Alunos'
 import { CadastroAluno } from './pages/CadastroAluno'
 import { CadastrosAcademicos } from './pages/CadastrosAcademicos'
@@ -327,6 +328,16 @@ function Layout() {
               element={
                 <Guard permission="alunos:consultar">
                   <Alunos />
+                </Guard>
+              }
+            />
+            <Route
+              path="/alunos/:id"
+              element={
+                <Guard permission="atendimentos:consultar">
+                  <Guard permission="alunos:consultar">
+                    <PerfilAluno />
+                  </Guard>
                 </Guard>
               }
             />

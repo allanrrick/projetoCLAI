@@ -1,3 +1,4 @@
+import { PdfButton } from '../components/PdfButton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ClipboardCheck } from 'lucide-react'
@@ -489,11 +490,14 @@ export function PlanosAcaoPage() {
                           <ClipboardCheck size={16} />
                         </span>
                         <article>
+                          <PdfButton tipo="plano" id={plano.idPlano} />
                           <div className="timeline-header">
                             <h3>
                               Plano de ação · {formatDate(plano.dataDocumento)}
                             </h3>
-                            <span>Assinado por {plano.assinaturaCoordenador}</span>
+                            <span>
+                              Assinado por {plano.assinaturaCoordenador}
+                            </span>
                           </div>
                           <p className="professional">
                             Registrado por {plano.autor}

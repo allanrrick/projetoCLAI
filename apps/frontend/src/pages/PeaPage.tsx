@@ -1,3 +1,4 @@
+import { PdfButton } from '../components/PdfButton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { FileSpreadsheet, Search } from 'lucide-react'
@@ -308,6 +309,7 @@ export function PeaPage() {
                       <FileSpreadsheet size={16} />
                     </span>
                     <article>
+                      <PdfButton tipo="pea" id={item.id} />
                       <div className="timeline-header">
                         <h3>
                           {item.disciplina} · {item.periodoLetivo}
