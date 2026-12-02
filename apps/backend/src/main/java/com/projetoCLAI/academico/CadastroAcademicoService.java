@@ -38,6 +38,39 @@ public class CadastroAcademicoService {
         }
     }
 
+    @Transactional
+    public Curso atualizarCurso(Long id, String nome) {
+        Curso curso = cursoRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Curso não encontrado."));
+
+        Curso temp = new Curso();
+        temp.setNome(nome);
+
+        if (!curso.getNomeNormalizado().equals(temp.getNomeNormalizado())
+                && cursoRepository.existsByNomeNormalizado(temp.getNomeNormalizado())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe outro curso com este nome.");
+        }
+
+        curso.setNome(nome);
+        try {
+            return cursoRepository.saveAndFlush(curso);
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe outro curso com este nome.", e);
+        }
+    }
+
+    @Transactional
+    public void excluirCurso(Long id) {
+        Curso curso = cursoRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Curso não encontrado."));
+        try {
+            cursoRepository.delete(curso);
+            cursoRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Não é possível excluir um curso vinculado a registros existentes.", e);
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<Disciplina> listarDisciplinas() {
         return disciplinaRepository.findAllByOrderByNomeAsc();
@@ -54,6 +87,39 @@ public class CadastroAcademicoService {
             return disciplinaRepository.saveAndFlush(disciplina);
         } catch (DataIntegrityViolationException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe uma disciplina com este nome.", e);
+        }
+    }
+
+    @Transactional
+    public Disciplina atualizarDisciplina(Long id, String nome) {
+        Disciplina disciplina = disciplinaRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Disciplina não encontrada."));
+
+        Disciplina temp = new Disciplina();
+        temp.setNome(nome);
+
+        if (!disciplina.getNomeNormalizado().equals(temp.getNomeNormalizado())
+                && disciplinaRepository.existsByNomeNormalizado(temp.getNomeNormalizado())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe outra disciplina com este nome.");
+        }
+
+        disciplina.setNome(nome);
+        try {
+            return disciplinaRepository.saveAndFlush(disciplina);
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe outra disciplina com este nome.", e);
+        }
+    }
+
+    @Transactional
+    public void excluirDisciplina(Long id) {
+        Disciplina disciplina = disciplinaRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Disciplina não encontrada."));
+        try {
+            disciplinaRepository.delete(disciplina);
+            disciplinaRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Não é possível excluir uma disciplina vinculada a registros existentes.", e);
         }
     }
 }

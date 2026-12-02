@@ -3,6 +3,7 @@ package com.projetoCLAI.atendimento;
 import com.projetoCLAI.aluno.Aluno;
 import com.projetoCLAI.aluno.AlunoRepository;
 import com.projetoCLAI.atendimento.atendimentoDTO.AtendimentoResponseDTO;
+import com.projetoCLAI.atendimento.atendimentoDTO.AtualizarAtendimentoDTO;
 import com.projetoCLAI.atendimento.atendimentoDTO.CadastroAtendimentoDTO;
 import com.projetoCLAI.atendimento.atendimentoDTO.HistoricoAtendimentoDTO;
 import com.projetoCLAI.auth.AuthController;
@@ -17,14 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
@@ -38,7 +32,7 @@ public class AtendimentoController {
     private final AtendimentoRepository atendimentoRepository;
     private final AlunoRepository alunoRepository;
     private final FileStorageService fileStorageService;
-	private final AtendimentoService atendimentoService;
+    private final AtendimentoService atendimentoService;
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<AtendimentoResponseDTO> registrarAtendimento(
@@ -73,6 +67,37 @@ public class AtendimentoController {
         return ResponseEntity.status(HttpStatus.CREATED).body(new AtendimentoResponseDTO(salvo));
     }
 
+    @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<AtendimentoResponseDTO> atualizarAtendimento(
+            @PathVariable Long id,
+            @ModelAttribute @Valid AtualizarAtendimentoDTO dto) {
+
+        Atendimento atendimento = atendimentoRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Atendimento não encontrado."));
+
+        atendimento.setData(dto.data().trim());
+        atendimento.setHora(dto.hora().trim());
+        atendimento.setObservacoes(dto.observacoes().trim());
+
+        if (Boolean.TRUE.equals(dto.removerDocumento())) {
+            atendimento.setDocumentoUrl(null);
+        } else if (dto.documento() != null && !dto.documento().isEmpty()) {
+            String novoCaminho = fileStorageService.salvarFicheiro(dto.documento());
+            atendimento.setDocumentoUrl(novoCaminho);
+        }
+
+        Atendimento atualizado = atendimentoRepository.save(atendimento);
+        return ResponseEntity.ok(new AtendimentoResponseDTO(atualizado));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> excluirAtendimento(@PathVariable Long id) {
+        Atendimento atendimento = atendimentoRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Atendimento não encontrado."));
+        atendimentoRepository.delete(atendimento);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping
     public ResponseEntity<List<AtendimentoResponseDTO>> listarTodos() {
         List<AtendimentoResponseDTO> atendimentos = atendimentoRepository.findAll()
@@ -82,35 +107,35 @@ public class AtendimentoController {
         return ResponseEntity.ok(atendimentos);
     }
 
-	@GetMapping("/{matricula}")
-	public ResponseEntity<?> listarPorMatricula(
-			@PathVariable String matricula,
-			@RequestParam(required = false) String q,
-			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
-			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim,
-			@RequestParam(defaultValue = "desc") String ordem,
-			@RequestParam(required = false) Integer page,
-			@RequestParam(defaultValue = "20") int size) {
-		if (!alunoRepository.existsByMatricula(matricula)) {
-			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Aluno não encontrado com a matrícula: " + matricula);
-		}
+    @GetMapping("/{matricula}")
+    public ResponseEntity<?> listarPorMatricula(
+            @PathVariable String matricula,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim,
+            @RequestParam(defaultValue = "desc") String ordem,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(defaultValue = "20") int size) {
+        if (!alunoRepository.existsByMatricula(matricula)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Aluno não encontrado com a matrícula: " + matricula);
+        }
 
-		if (page != null) {
-			var pagina = atendimentoService.consultarPagina(matricula, q, inicio, fim, ordem, page, size);
-			return ResponseEntity.ok(new PaginaHistorico(pagina.getContent(), pagina.getNumber(), pagina.getSize(),
-					pagina.getTotalElements(), pagina.isLast()));
-		}
-		List<HistoricoAtendimentoDTO> atendimentos = atendimentoService
-				.consultarHistorico(matricula, q, inicio, fim, ordem);
-		return ResponseEntity.ok(atendimentos);
-	}
+        if (page != null) {
+            var pagina = atendimentoService.consultarPagina(matricula, q, inicio, fim, ordem, page, size);
+            return ResponseEntity.ok(new PaginaHistorico(pagina.getContent(), pagina.getNumber(), pagina.getSize(),
+                    pagina.getTotalElements(), pagina.isLast()));
+        }
+        List<HistoricoAtendimentoDTO> atendimentos = atendimentoService
+                .consultarHistorico(matricula, q, inicio, fim, ordem);
+        return ResponseEntity.ok(atendimentos);
+    }
 
-	public record PaginaHistorico(List<HistoricoAtendimentoDTO> content, int number, int size, long totalElements, boolean last) {}
+    public record PaginaHistorico(List<HistoricoAtendimentoDTO> content, int number, int size, long totalElements, boolean last) {}
 
-	@ExceptionHandler(ResponseStatusException.class)
-	public ResponseEntity<ProblemDetail> tratarErro(ResponseStatusException exception) {
-		return ResponseEntity.status(exception.getStatusCode()).body(exception.getBody());
-	}
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ProblemDetail> tratarErro(ResponseStatusException exception) {
+        return ResponseEntity.status(exception.getStatusCode()).body(exception.getBody());
+    }
 
     @GetMapping("/documentos/{nomeFicheiro:.+}")
     public ResponseEntity<Resource> descarregarDocumento(@PathVariable String nomeFicheiro) {
