@@ -1,7 +1,15 @@
 import { PdfButton } from '../components/PdfButton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { BookOpenCheck, Pencil, Plus, Trash2, X } from 'lucide-react'
+import {
+  BookOpenCheck,
+  ChevronDown,
+  ChevronUp,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { formatDate } from '../lib/format'
@@ -21,6 +29,7 @@ export function PeiPage() {
       params.get('matricula') || '',
   )
   const [editingPei, setEditingPei] = useState<Pei | null>(null)
+  const [expandedId, setExpandedId] = useState<number | null>(null)
   const [periodoLetivo, setPeriodoLetivo] = useState('')
   const [historico, setHistorico] = useState('')
   const [necessidades, setNecessidades] = useState('')
@@ -430,58 +439,103 @@ export function PeiPage() {
                     </Empty>
                 ) : (
                     <ul className="timeline">
-                      {peis.map((item) => (
-                          <li key={item.id}>
-                    <span className="timeline-dot">
-                      <BookOpenCheck size={16} />
-                    </span>
-                            <article>
-                              <div className="timeline-header">
-                                <h3>Período letivo {item.periodoLetivo}</h3>
-                                <div className="row-actions">
-                                  <span>{formatDate(item.dataCriacao)}</span>
-                                  <button
-                                      type="button"
-                                      className="row-action"
-                                      aria-label="Editar PEI"
-                                      title="Editar PEI"
-                                      onClick={() => startEdit(item)}
-                                  >
-                                    <Pencil size={15} />
-                                  </button>
-                                  <button
-                                      type="button"
-                                      className="row-action danger-action"
-                                      aria-label="Excluir PEI"
-                                      title="Excluir PEI"
-                                      onClick={() => void handleDelete(item)}
-                                  >
-                                    <Trash2 size={15} />
-                                  </button>
+                      {peis.map((item) => {
+                        const isOpen = expandedId === item.id
+                        return (
+                            <li key={item.id}>
+                      <span className="timeline-dot">
+                        <BookOpenCheck size={16} />
+                      </span>
+                              <article>
+                                <div className="timeline-header">
+                                  <div>
+                                    <h3>Período letivo {item.periodoLetivo}</h3>
+                                    <p
+                                        className="professional"
+                                        style={{ marginTop: '0.2rem' }}
+                                    >
+                                      Registrado em {formatDate(item.dataCriacao)}
+                                    </p>
+                                  </div>
+                                  <div className="row-actions">
+                                    <button
+                                        type="button"
+                                        className="button secondary"
+                                        onClick={() =>
+                                            setExpandedId(isOpen ? null : item.id)
+                                        }
+                                    >
+                                      {isOpen ? (
+                                          <>
+                                            <ChevronUp size={15} />
+                                            Ocultar
+                                          </>
+                                      ) : (
+                                          <>
+                                            <ChevronDown size={15} />
+                                            Ver detalhes
+                                          </>
+                                      )}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="row-action"
+                                        aria-label="Editar PEI"
+                                        title="Editar PEI"
+                                        onClick={() => startEdit(item)}
+                                    >
+                                      <Pencil size={15} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="row-action danger-action"
+                                        aria-label="Excluir PEI"
+                                        title="Excluir PEI"
+                                        onClick={() => void handleDelete(item)}
+                                    >
+                                      <Trash2 size={15} />
+                                    </button>
+                                  </div>
                                 </div>
-                              </div>
-                              <PdfButton tipo="pei" id={item.id} />
-                              <p className="professional">
-                                Necessidades: {item.necessidadesEspecificas}
-                              </p>
-                              <p className="observations">
-                                <strong>Histórico:</strong> {item.historico}
-                                {'\n'}
-                                <strong>Dificuldades:</strong> {item.dificuldades}
-                                {'\n'}
-                                <strong>Propostas de adaptação:</strong>{' '}
-                                {item.propostasAdaptacao}
-                              </p>
-                              {item.afinidades?.length > 0 && (
-                                  <ul className="attachments">
-                                    {item.afinidades.map((af, idx) => (
-                                        <li key={af.id || idx}>{af.afinidade}</li>
-                                    ))}
-                                  </ul>
-                              )}
-                            </article>
-                          </li>
-                      ))}
+
+                                {isOpen && (
+                                    <div
+                                        style={{
+                                          marginTop: '0.9rem',
+                                          paddingTop: '0.9rem',
+                                          borderTop: '1px solid rgba(15, 23, 42, 0.08)',
+                                          display: 'flex',
+                                          flexDirection: 'column',
+                                          gap: '0.6rem',
+                                        }}
+                                    >
+                                      <p className="observations">
+                                        <strong>Necessidades específicas:</strong>{' '}
+                                        {item.necessidadesEspecificas}
+                                        {'\n'}
+                                        <strong>Histórico:</strong> {item.historico}
+                                        {'\n'}
+                                        <strong>Dificuldades:</strong> {item.dificuldades}
+                                        {'\n'}
+                                        <strong>Propostas de adaptação:</strong>{' '}
+                                        {item.propostasAdaptacao}
+                                      </p>
+                                      {item.afinidades?.length > 0 && (
+                                          <ul className="attachments">
+                                            {item.afinidades.map((af, idx) => (
+                                                <li key={af.id || idx}>{af.afinidade}</li>
+                                            ))}
+                                          </ul>
+                                      )}
+                                      <div>
+                                        <PdfButton tipo="pei" id={item.id} />
+                                      </div>
+                                    </div>
+                                )}
+                              </article>
+                            </li>
+                        )
+                      })}
                     </ul>
                 )}
               </section>

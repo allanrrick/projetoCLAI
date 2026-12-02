@@ -1,7 +1,15 @@
 import { PdfButton } from '../components/PdfButton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { FileSpreadsheet, Pencil, Search, Trash2, X } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronUp,
+  FileSpreadsheet,
+  Pencil,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { formatDate } from '../lib/format'
@@ -21,6 +29,7 @@ export function PeaPage() {
       params.get('matricula') || '',
   )
   const [editingPea, setEditingPea] = useState<Pea | null>(null)
+  const [expandedId, setExpandedId] = useState<number | null>(null)
   const [periodoLetivo, setPeriodoLetivo] = useState('')
   const [disciplina, setDisciplina] = useState('')
   const [docente, setDocente] = useState('')
@@ -426,57 +435,99 @@ export function PeaPage() {
                     </Empty>
                 ) : (
                     <ul className="timeline">
-                      {peas.map((item) => (
-                          <li key={item.id}>
-                    <span className="timeline-dot">
-                      <FileSpreadsheet size={16} />
-                    </span>
-                            <article>
-                              <div className="timeline-header">
-                                <h3>
-                                  {item.disciplina} · {item.periodoLetivo}
-                                </h3>
-                                <div className="row-actions">
-                                  <span>{formatDate(item.dataCriacao)}</span>
-                                  <button
-                                      type="button"
-                                      className="row-action"
-                                      aria-label="Editar PEA"
-                                      title="Editar PEA"
-                                      onClick={() => startEdit(item)}
-                                  >
-                                    <Pencil size={15} />
-                                  </button>
-                                  <button
-                                      type="button"
-                                      className="row-action danger-action"
-                                      aria-label="Excluir PEA"
-                                      title="Excluir PEA"
-                                      onClick={() => void handleDelete(item)}
-                                  >
-                                    <Trash2 size={15} />
-                                  </button>
+                      {peas.map((item) => {
+                        const isOpen = expandedId === item.id
+                        return (
+                            <li key={item.id}>
+                      <span className="timeline-dot">
+                        <FileSpreadsheet size={16} />
+                      </span>
+                              <article>
+                                <div className="timeline-header">
+                                  <div>
+                                    <h3>
+                                      {item.disciplina} · {item.periodoLetivo}
+                                    </h3>
+                                    <p
+                                        className="professional"
+                                        style={{ marginTop: '0.2rem' }}
+                                    >
+                                      Docente: {item.docente} ·{' '}
+                                      {formatDate(item.dataCriacao)}
+                                    </p>
+                                  </div>
+                                  <div className="row-actions">
+                                    <button
+                                        type="button"
+                                        className="button secondary"
+                                        onClick={() =>
+                                            setExpandedId(isOpen ? null : item.id)
+                                        }
+                                    >
+                                      {isOpen ? (
+                                          <>
+                                            <ChevronUp size={15} />
+                                            Ocultar
+                                          </>
+                                      ) : (
+                                          <>
+                                            <ChevronDown size={15} />
+                                            Ver detalhes
+                                          </>
+                                      )}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="row-action"
+                                        aria-label="Editar PEA"
+                                        title="Editar PEA"
+                                        onClick={() => startEdit(item)}
+                                    >
+                                      <Pencil size={15} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="row-action danger-action"
+                                        aria-label="Excluir PEA"
+                                        title="Excluir PEA"
+                                        onClick={() => void handleDelete(item)}
+                                    >
+                                      <Trash2 size={15} />
+                                    </button>
+                                  </div>
                                 </div>
-                              </div>
-                              <PdfButton tipo="pea" id={item.id} />
-                              <p className="professional">
-                                Matrícula: {item.alunoMatricula} · Docente:{' '}
-                                {item.docente}
-                              </p>
-                              <p className="observations">
-                                <strong>Objetivos:</strong> {item.objetivos}
-                                {'\n'}
-                                <strong>Conteúdos:</strong> {item.conteudos}
-                                {'\n'}
-                                <strong>Estratégias de ensino:</strong>{' '}
-                                {item.estrategiasEnsino}
-                                {'\n'}
-                                <strong>Avaliação adaptada:</strong>{' '}
-                                {item.avaliacaoAdaptada}
-                              </p>
-                            </article>
-                          </li>
-                      ))}
+
+                                {isOpen && (
+                                    <div
+                                        style={{
+                                          marginTop: '0.9rem',
+                                          paddingTop: '0.9rem',
+                                          borderTop: '1px solid rgba(15, 23, 42, 0.08)',
+                                          display: 'flex',
+                                          flexDirection: 'column',
+                                          gap: '0.6rem',
+                                        }}
+                                    >
+                                      <p className="observations">
+                                        <strong>Objetivos:</strong> {item.objetivos}
+                                        {'\n'}
+                                        <strong>Conteúdos:</strong> {item.conteudos}
+                                        {'\n'}
+                                        <strong>Estratégias de ensino:</strong>{' '}
+                                        {item.estrategiasEnsino}
+                                        {'\n'}
+                                        <strong>Avaliação adaptada:</strong>{' '}
+                                        {item.avaliacaoAdaptada}
+                                      </p>
+                                      <div>
+                                        <PdfButton tipo="pea" id={item.id} />
+                                      </div>
+                                    </div>
+                                )}
+                              </article>
+                            </li>
+                        )
+                      })}
                     </ul>
                 )}
               </section>

@@ -1,7 +1,14 @@
 import { PdfButton } from '../components/PdfButton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ClipboardCheck, Pencil, Trash2, X } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronUp,
+  ClipboardCheck,
+  Pencil,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context'
 import { api } from '../lib/api'
@@ -32,6 +39,7 @@ export function PlanosAcaoPage() {
   const idAlunoAtivo = alunoSelecionado?.idAluno || 0
 
   const [editingPlano, setEditingPlano] = useState<PlanoAcao | null>(null)
+  const [expandedId, setExpandedId] = useState<number | null>(null)
   const [responsavelNome, setResponsavelNome] = useState('')
   const [responsavelParentesco, setResponsavelParentesco] = useState('')
   const [responsavelContato, setResponsavelContato] = useState('')
@@ -652,80 +660,128 @@ export function PlanosAcaoPage() {
                           </Empty>
                       ) : (
                           <ul className="timeline">
-                            {planos.map((plano) => (
-                                <li key={plano.idPlano}>
-                        <span className="timeline-dot">
-                          <ClipboardCheck size={16} />
-                        </span>
-                                  <article>
-                                    <div className="timeline-header">
-                                      <h3>
-                                        Plano de ação · {formatDate(plano.dataDocumento)}
-                                      </h3>
-                                      <div className="row-actions">
-                              <span>
-                                Assinado por {plano.assinaturaCoordenador}
-                              </span>
-                                        {can('planos:cadastrar') && (
-                                            <>
-                                              <button
-                                                  type="button"
-                                                  className="row-action"
-                                                  aria-label="Editar plano de ação"
-                                                  title="Editar plano de ação"
-                                                  onClick={() => startEdit(plano)}
-                                              >
-                                                <Pencil size={15} />
-                                              </button>
-                                              <button
-                                                  type="button"
-                                                  className="row-action danger-action"
-                                                  aria-label="Excluir plano de ação"
-                                                  title="Excluir plano de ação"
-                                                  onClick={() => void handleDelete(plano)}
-                                              >
-                                                <Trash2 size={15} />
-                                              </button>
-                                            </>
-                                        )}
+                            {planos.map((plano) => {
+                              const isOpen = expandedId === plano.idPlano
+                              return (
+                                  <li key={plano.idPlano}>
+                          <span className="timeline-dot">
+                            <ClipboardCheck size={16} />
+                          </span>
+                                    <article>
+                                      <div className="timeline-header">
+                                        <div>
+                                          <h3>
+                                            Plano de ação ·{' '}
+                                            {formatDate(plano.dataDocumento)}
+                                          </h3>
+                                          <p
+                                              className="professional"
+                                              style={{ marginTop: '0.2rem' }}
+                                          >
+                                            Coordenação: {plano.assinaturaCoordenador}
+                                          </p>
+                                        </div>
+                                        <div className="row-actions">
+                                          <button
+                                              type="button"
+                                              className="button secondary"
+                                              onClick={() =>
+                                                  setExpandedId(
+                                                      isOpen ? null : plano.idPlano,
+                                                  )
+                                              }
+                                          >
+                                            {isOpen ? (
+                                                <>
+                                                  <ChevronUp size={15} />
+                                                  Ocultar
+                                                </>
+                                            ) : (
+                                                <>
+                                                  <ChevronDown size={15} />
+                                                  Ver detalhes
+                                                </>
+                                            )}
+                                          </button>
+                                          {can('planos:cadastrar') && (
+                                              <>
+                                                <button
+                                                    type="button"
+                                                    className="row-action"
+                                                    aria-label="Editar plano de ação"
+                                                    title="Editar plano de ação"
+                                                    onClick={() => startEdit(plano)}
+                                                >
+                                                  <Pencil size={15} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="row-action danger-action"
+                                                    aria-label="Excluir plano de ação"
+                                                    title="Excluir plano de ação"
+                                                    onClick={() => void handleDelete(plano)}
+                                                >
+                                                  <Trash2 size={15} />
+                                                </button>
+                                              </>
+                                          )}
+                                        </div>
                                       </div>
-                                    </div>
-                                    <PdfButton tipo="plano" id={plano.idPlano} />
-                                    <p className="professional">
-                                      Registrado por {plano.autor}
-                                      {plano.responsavelNome
-                                          ? ` · Responsável: ${plano.responsavelNome}${plano.responsavelParentesco ? ` (${plano.responsavelParentesco})` : ''}`
-                                          : ''}
-                                    </p>
-                                    <p className="observations">
-                                      <strong>Necessidades específicas:</strong>{' '}
-                                      {plano.necessidadesEspecificas}
-                                      {'\n'}
-                                      <strong>Percurso educacional:</strong>{' '}
-                                      {plano.percursoEducacional}
-                                      {'\n'}
-                                      <strong>Principais demandas:</strong>{' '}
-                                      {plano.principaisDemandas}
-                                      {'\n'}
-                                      <strong>Propostas de intervenção:</strong>{' '}
-                                      {plano.propostasIntervencao}
-                                      {plano.possuiComorbidades && plano.comorbidades
-                                          ? `\nComorbidades: ${plano.comorbidades}`
-                                          : ''}
-                                      {plano.usoMedicacaoContinua &&
-                                      plano.medicacaoContinua
-                                          ? `\nMedicação contínua: ${plano.medicacaoContinua}`
-                                          : ''}
-                                      {plano.servicosApoio
-                                          ? `\nServiços de apoio: ${plano.servicosApoio}`
-                                          : ''}
-                                      {plano.documentosComprobatorios
-                                          ? `\nDocumentos comprobatórios: ${plano.documentosComprobatorios}`
-                                          : ''}
-                                    </p>
-                                  </article>
-                                </li>
-                            ))}
+
+                                      {isOpen && (
+                                          <div
+                                              style={{
+                                                marginTop: '0.9rem',
+                                                paddingTop: '0.9rem',
+                                                borderTop:
+                                                    '1px solid rgba(15, 23, 42, 0.08)',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                gap: '0.6rem',
+                                              }}
+                                          >
+                                            <p className="professional">
+                                              Registrado por {plano.autor}
+                                              {plano.responsavelNome
+                                                  ? ` · Responsável: ${plano.responsavelNome}${plano.responsavelParentesco ? ` (${plano.responsavelParentesco})` : ''}`
+                                                  : ''}
+                                            </p>
+                                            <p className="observations">
+                                              <strong>Necessidades específicas:</strong>{' '}
+                                              {plano.necessidadesEspecificas}
+                                              {'\n'}
+                                              <strong>Percurso educacional:</strong>{' '}
+                                              {plano.percursoEducacional}
+                                              {'\n'}
+                                              <strong>Principais demandas:</strong>{' '}
+                                              {plano.principaisDemandas}
+                                              {'\n'}
+                                              <strong>Propostas de intervenção:</strong>{' '}
+                                              {plano.propostasIntervencao}
+                                              {plano.possuiComorbidades &&
+                                              plano.comorbidades
+                                                  ? `\nComorbidades: ${plano.comorbidades}`
+                                                  : ''}
+                                              {plano.usoMedicacaoContinua &&
+                                              plano.medicacaoContinua
+                                                  ? `\nMedicação contínua: ${plano.medicacaoContinua}`
+                                                  : ''}
+                                              {plano.servicosApoio
+                                                  ? `\nServiços de apoio: ${plano.servicosApoio}`
+                                                  : ''}
+                                              {plano.documentosComprobatorios
+                                                  ? `\nDocumentos comprobatórios: ${plano.documentosComprobatorios}`
+                                                  : ''}
+                                            </p>
+                                            <div>
+                                              <PdfButton tipo="plano" id={plano.idPlano} />
+                                            </div>
+                                          </div>
+                                      )}
+                                    </article>
+                                  </li>
+                              )
+                            })}
                           </ul>
                       )}
                     </section>

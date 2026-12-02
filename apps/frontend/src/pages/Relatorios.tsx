@@ -2,7 +2,15 @@ import { RelatorioAnexos } from '../components/RelatorioAnexos'
 import { PdfButton } from '../components/PdfButton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { FileCheck2, Pencil, Plus, Trash2, X } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronUp,
+  FileCheck2,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { formatDate } from '../lib/format'
@@ -85,6 +93,7 @@ export function Relatorios() {
 
   const [editingRelatorio, setEditingRelatorio] =
       useState<RelatorioAcompanhamento | null>(null)
+  const [expandedId, setExpandedId] = useState<number | null>(null)
   const [alunoId, setAlunoId] = useState(params.get('aluno') || '')
   const [periodoLetivo, setPeriodoLetivo] = useState('')
   const [dataRelatorio, setDataRelatorio] = useState(localDate())
@@ -762,6 +771,7 @@ export function Relatorios() {
                         const estudante = alunos?.find(
                             (aluno) => aluno.idAluno === item.alunoId,
                         )
+                        const isOpen = expandedId === item.id
                         return (
                             <li key={item.id}>
                       <span className="timeline-dot">
@@ -769,11 +779,39 @@ export function Relatorios() {
                       </span>
                               <article>
                                 <div className="timeline-header">
-                                  <h3>
-                                    {item.componenteCurricular} · {item.periodoLetivo}
-                                  </h3>
+                                  <div>
+                                    <h3>
+                                      {item.componenteCurricular} · {item.periodoLetivo}
+                                    </h3>
+                                    <p
+                                        className="professional"
+                                        style={{ marginTop: '0.2rem' }}
+                                    >
+                                      {estudante ? `${estudante.nome} · ` : ''}
+                                      Docente: {item.docente} ·{' '}
+                                      {formatDate(item.dataRelatorio)}
+                                    </p>
+                                  </div>
                                   <div className="row-actions">
-                                    <span>{formatDate(item.dataRelatorio)}</span>
+                                    <button
+                                        type="button"
+                                        className="button secondary"
+                                        onClick={() =>
+                                            setExpandedId(isOpen ? null : item.id)
+                                        }
+                                    >
+                                      {isOpen ? (
+                                          <>
+                                            <ChevronUp size={15} />
+                                            Ocultar
+                                          </>
+                                      ) : (
+                                          <>
+                                            <ChevronDown size={15} />
+                                            Ver detalhes
+                                          </>
+                                      )}
+                                    </button>
                                     <button
                                         type="button"
                                         className="row-action"
@@ -794,50 +832,60 @@ export function Relatorios() {
                                     </button>
                                   </div>
                                 </div>
-                                <PdfButton tipo="relatorio" id={item.id} />
-                                <p className="professional">
-                                  {estudante
-                                      ? `${estudante.nome} (${estudante.matricula}) · `
-                                      : ''}
-                                  Docente: {item.docente}
-                                </p>
-                                <p className="observations">{item.parecer}</p>
-                                {item.aspectos?.length > 0 && (
-                                    <ul className="attachments">
-                                      {item.aspectos.map((aspecto, idx) => (
-                                          <li
-                                              key={`${aspecto.grupo}-${aspecto.opcao}-${idx}`}
-                                          >
-                                            {aspecto.opcao}
-                                          </li>
-                                      ))}
-                                    </ul>
+
+                                {isOpen && (
+                                    <div
+                                        style={{
+                                          marginTop: '0.9rem',
+                                          paddingTop: '0.9rem',
+                                          borderTop: '1px solid rgba(15, 23, 42, 0.08)',
+                                          display: 'flex',
+                                          flexDirection: 'column',
+                                          gap: '0.75rem',
+                                        }}
+                                    >
+                                      <p className="observations">{item.parecer}</p>
+                                      {item.aspectos?.length > 0 && (
+                                          <ul className="attachments">
+                                            {item.aspectos.map((aspecto, idx) => (
+                                                <li
+                                                    key={`${aspecto.grupo}-${aspecto.opcao}-${idx}`}
+                                                >
+                                                  {aspecto.opcao}
+                                                </li>
+                                            ))}
+                                          </ul>
+                                      )}
+                                      {item.habilidades?.length > 0 && (
+                                          <ul className="attachments">
+                                            {item.habilidades.map((hab, idx) => (
+                                                <li key={`${hab.ordem}-${idx}`}>
+                                                  {hab.habilidadeDesenvolvida} (
+                                                  {NIVEIS_LABELS[hab.nivelAprendizado] ||
+                                                      hab.nivelAprendizado}
+                                                  )
+                                                </li>
+                                            ))}
+                                          </ul>
+                                      )}
+                                      <div>
+                                        <PdfButton tipo="relatorio" id={item.id} />
+                                      </div>
+                                      <RelatorioAnexos
+                                          id={item.id}
+                                          documentos={item.documentos}
+                                          onUpdate={(docs) =>
+                                              setRelatorios((current) =>
+                                                  current.map((relatorio) =>
+                                                      relatorio.id === item.id
+                                                          ? { ...relatorio, documentos: docs }
+                                                          : relatorio,
+                                                  ),
+                                              )
+                                          }
+                                      />
+                                    </div>
                                 )}
-                                {item.habilidades?.length > 0 && (
-                                    <ul className="attachments">
-                                      {item.habilidades.map((hab, idx) => (
-                                          <li key={`${hab.ordem}-${idx}`}>
-                                            {hab.habilidadeDesenvolvida} (
-                                            {NIVEIS_LABELS[hab.nivelAprendizado] ||
-                                                hab.nivelAprendizado}
-                                            )
-                                          </li>
-                                      ))}
-                                    </ul>
-                                )}
-                                <RelatorioAnexos
-                                    id={item.id}
-                                    documentos={item.documentos}
-                                    onUpdate={(docs) =>
-                                        setRelatorios((current) =>
-                                            current.map((relatorio) =>
-                                                relatorio.id === item.id
-                                                    ? { ...relatorio, documentos: docs }
-                                                    : relatorio,
-                                            ),
-                                        )
-                                    }
-                                />
                               </article>
                             </li>
                         )
