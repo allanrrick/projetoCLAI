@@ -2,7 +2,7 @@ import { RelatorioAnexos } from '../components/RelatorioAnexos'
 import { PdfButton } from '../components/PdfButton'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { FileCheck2, Plus, Trash2 } from 'lucide-react'
+import { FileCheck2, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { formatDate } from '../lib/format'
@@ -70,7 +70,7 @@ type HabilidadeDraft = {
 }
 
 export function Relatorios() {
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const {
     data: alunos,
     error: loadError,
@@ -82,9 +82,24 @@ export function Relatorios() {
   const [relatoriosError, setRelatoriosError] = useState('')
   const [revision, setRevision] = useState(0)
   const loadingRelatorios = loadedRevision !== revision
+
+  const [editingRelatorio, setEditingRelatorio] =
+      useState<RelatorioAcompanhamento | null>(null)
   const [alunoId, setAlunoId] = useState(params.get('aluno') || '')
+  const [periodoLetivo, setPeriodoLetivo] = useState('')
+  const [dataRelatorio, setDataRelatorio] = useState(localDate())
+  const [componenteCurricular, setComponenteCurricular] = useState('')
+  const [docente, setDocente] = useState('')
+  const [comentarioRelacionamento, setComentarioRelacionamento] = useState('')
+  const [comentarioCognitivo, setComentarioCognitivo] = useState('')
+  const [comentarioSocioemocional, setComentarioSocioemocional] = useState('')
+  const [avancosGerais, setAvancosGerais] = useState('')
+  const [relatoDificuldades, setRelatoDificuldades] = useState('')
+  const [fatoresExternos, setFatoresExternos] = useState('')
+  const [parecer, setParecer] = useState('')
+
   const [aspectosSelecionados, setAspectosSelecionados] = useState<
-    RelatorioAspecto[]
+      RelatorioAspecto[]
   >([])
   const [habilidades, setHabilidades] = useState<HabilidadeDraft[]>([
     {
@@ -97,46 +112,126 @@ export function Relatorios() {
   const [success, setSuccess] = useState('')
   const [pending, setPending] = useState(false)
 
+  const editarParamId = Number(params.get('editar'))
+
   useEffect(() => {
     let active = true
     api
-      .relatorios()
-      .then((items) => {
-        if (active) {
+        .relatorios()
+        .then((items) => {
+          if (!active) return
           setRelatorios(items)
           setRelatoriosError('')
-        }
-      })
-      .catch((reason: unknown) => {
-        if (active)
-          setRelatoriosError(
-            reason instanceof Error
-              ? reason.message
-              : 'Não foi possível carregar os relatórios.',
-          )
-      })
-      .finally(() => {
-        if (active) setLoadedRevision(revision)
-      })
+          if (editarParamId) {
+            const alvo = items.find((r) => r.id === editarParamId)
+            if (alvo) startEdit(alvo)
+          }
+        })
+        .catch((reason: unknown) => {
+          if (active)
+            setRelatoriosError(
+                reason instanceof Error
+                    ? reason.message
+                    : 'Não foi possível carregar os relatórios.',
+            )
+        })
+        .finally(() => {
+          if (active) setLoadedRevision(revision)
+        })
     return () => {
       active = false
     }
   }, [revision])
 
+  function resetForm(keepAlunoId?: string) {
+    setEditingRelatorio(null)
+    if (keepAlunoId !== undefined) setAlunoId(keepAlunoId)
+    setPeriodoLetivo('')
+    setDataRelatorio(localDate())
+    setComponenteCurricular('')
+    setDocente('')
+    setComentarioRelacionamento('')
+    setComentarioCognitivo('')
+    setComentarioSocioemocional('')
+    setAvancosGerais('')
+    setRelatoDificuldades('')
+    setFatoresExternos('')
+    setParecer('')
+    setAspectosSelecionados([])
+    setHabilidades([
+      {
+        habilidadeDesenvolvida: '',
+        nivelAprendizado: 'BOM',
+        observacoes: '',
+      },
+    ])
+  }
+
+  function startEdit(item: RelatorioAcompanhamento) {
+    setEditingRelatorio(item)
+    setAlunoId(String(item.alunoId))
+    setPeriodoLetivo(item.periodoLetivo)
+    setDataRelatorio(item.dataRelatorio)
+    setComponenteCurricular(item.componenteCurricular)
+    setDocente(item.docente)
+    setComentarioRelacionamento(item.comentarioRelacionamento || '')
+    setComentarioCognitivo(item.comentarioCognitivo || '')
+    setComentarioSocioemocional(item.comentarioSocioemocional || '')
+    setAvancosGerais(item.avancosGerais || '')
+    setRelatoDificuldades(item.relatoDificuldades || '')
+    setFatoresExternos(item.fatoresExternos || '')
+    setParecer(item.parecer)
+    setAspectosSelecionados(
+        item.aspectos?.map((a) => ({
+          grupo: a.grupo,
+          opcao: a.opcao,
+          descricaoOutros: a.descricaoOutros ?? null,
+        })) || [],
+    )
+    setHabilidades(
+        item.habilidades?.length
+            ? item.habilidades.map((h) => ({
+              habilidadeDesenvolvida: h.habilidadeDesenvolvida,
+              nivelAprendizado: h.nivelAprendizado,
+              observacoes: h.observacoes || '',
+            }))
+            : [
+              {
+                habilidadeDesenvolvida: '',
+                nivelAprendizado: 'BOM',
+                observacoes: '',
+              },
+            ],
+    )
+    setError('')
+    setSuccess('')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function cancelEdit() {
+    resetForm()
+    setError('')
+    if (params.has('editar')) {
+      const next = new URLSearchParams(params)
+      next.delete('editar')
+      setParams(next, { replace: true })
+    }
+  }
+
   function toggleAspecto(grupo: GrupoAspecto, opcao: string) {
     setAspectosSelecionados((prev) => {
       const exists = prev.some(
-        (item) => item.grupo === grupo && item.opcao === opcao,
+          (item) => item.grupo === grupo && item.opcao === opcao,
       )
       return exists
-        ? prev.filter((item) => !(item.grupo === grupo && item.opcao === opcao))
-        : [...prev, { grupo, opcao }]
+          ? prev.filter((item) => !(item.grupo === grupo && item.opcao === opcao))
+          : [...prev, { grupo, opcao }]
     })
   }
 
   function updateHabilidade(index: number, patch: Partial<HabilidadeDraft>) {
     setHabilidades((prev) =>
-      prev.map((item, i) => (i === index ? { ...item, ...patch } : item)),
+        prev.map((item, i) => (i === index ? { ...item, ...patch } : item)),
     )
   }
 
@@ -159,499 +254,599 @@ export function Relatorios() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending) return
-    const form = event.currentTarget
-    const values = new FormData(form)
-    const selectedId = Number(values.get('alunoId'))
-    const periodoLetivo = String(values.get('periodoLetivo') || '').trim()
-    const componenteCurricular = String(
-      values.get('componenteCurricular') || '',
-    ).trim()
-    const docente = String(values.get('docente') || '').trim()
-    const dataRelatorio = String(values.get('dataRelatorio') || '').trim()
-    const comentarioRelacionamento = String(
-      values.get('comentarioRelacionamento') || '',
-    ).trim()
-    const comentarioCognitivo = String(
-      values.get('comentarioCognitivo') || '',
-    ).trim()
-    const comentarioSocioemocional = String(
-      values.get('comentarioSocioemocional') || '',
-    ).trim()
-    const avancosGerais = String(values.get('avancosGerais') || '').trim()
-    const relatoDificuldades = String(
-      values.get('relatoDificuldades') || '',
-    ).trim()
-    const fatoresExternos = String(values.get('fatoresExternos') || '').trim()
-    const parecer = String(values.get('parecer') || '').trim()
+    const selectedId = Number(alunoId)
 
     if (
-      !selectedId ||
-      !periodoLetivo ||
-      !componenteCurricular ||
-      !docente ||
-      !dataRelatorio ||
-      !parecer
+        !selectedId ||
+        !periodoLetivo.trim() ||
+        !componenteCurricular.trim() ||
+        !docente.trim() ||
+        !dataRelatorio.trim() ||
+        !parecer.trim()
     ) {
       setError(
-        'Preencha aluno, período letivo, componente curricular, docente, data do relatório e parecer conclusivo.',
+          'Preencha aluno, período letivo, componente curricular, docente, data do relatório e parecer conclusivo.',
       )
       return
     }
 
     const habilidadesValidas = habilidades
-      .map((item) => ({
-        habilidadeDesenvolvida: item.habilidadeDesenvolvida.trim(),
-        nivelAprendizado: item.nivelAprendizado,
-        observacoes: item.observacoes.trim() || null,
-      }))
-      .filter((item) => item.habilidadeDesenvolvida.length > 0)
-      .map((item, idx) => ({
-        ...item,
-        ordem: idx + 1,
-      }))
+        .map((item) => ({
+          habilidadeDesenvolvida: item.habilidadeDesenvolvida.trim(),
+          nivelAprendizado: item.nivelAprendizado,
+          observacoes: item.observacoes.trim() || null,
+        }))
+        .filter((item) => item.habilidadeDesenvolvida.length > 0)
+        .map((item, idx) => ({
+          ...item,
+          ordem: idx + 1,
+        }))
 
     setError('')
     setSuccess('')
     setPending(true)
     try {
-      const criado = await api.cadastrarRelatorio({
+      const payload = {
         alunoId: selectedId,
-        periodoLetivo,
-        componenteCurricular,
-        docente,
-        dataRelatorio,
-        comentarioRelacionamento: comentarioRelacionamento || null,
-        comentarioCognitivo: comentarioCognitivo || null,
-        comentarioSocioemocional: comentarioSocioemocional || null,
-        avancosGerais: avancosGerais || null,
-        relatoDificuldades: relatoDificuldades || null,
-        fatoresExternos: fatoresExternos || null,
+        periodoLetivo: periodoLetivo.trim(),
+        componenteCurricular: componenteCurricular.trim(),
+        docente: docente.trim(),
+        dataRelatorio: dataRelatorio.trim(),
+        comentarioRelacionamento: comentarioRelacionamento.trim() || null,
+        comentarioCognitivo: comentarioCognitivo.trim() || null,
+        comentarioSocioemocional: comentarioSocioemocional.trim() || null,
+        avancosGerais: avancosGerais.trim() || null,
+        relatoDificuldades: relatoDificuldades.trim() || null,
+        fatoresExternos: fatoresExternos.trim() || null,
         aspectos: aspectosSelecionados,
         habilidades: habilidadesValidas,
-        parecer,
-      })
-      setRelatorios((prev) => [
-        { ...criado, alunoId: criado.alunoId || selectedId },
-        ...prev,
-      ])
-      form.reset()
-      setAlunoId(String(selectedId))
-      setAspectosSelecionados([])
-      setHabilidades([
-        {
-          habilidadeDesenvolvida: '',
-          nivelAprendizado: 'BOM',
-          observacoes: '',
-        },
-      ])
-      setSuccess('Relatório de acompanhamento registrado com sucesso.')
+        parecer: parecer.trim(),
+      }
+      if (editingRelatorio) {
+        const atualizado = await api.atualizarRelatorio(
+            editingRelatorio.id,
+            payload,
+        )
+        setRelatorios((prev) =>
+            prev.map((r) =>
+                r.id === atualizado.id
+                    ? { ...atualizado, alunoId: atualizado.alunoId || selectedId }
+                    : r,
+            ),
+        )
+        setSuccess('Relatório de acompanhamento atualizado com sucesso.')
+      } else {
+        const criado = await api.cadastrarRelatorio(payload)
+        setRelatorios((prev) => [
+          { ...criado, alunoId: criado.alunoId || selectedId },
+          ...prev,
+        ])
+        setSuccess('Relatório de acompanhamento registrado com sucesso.')
+      }
+      resetForm(String(selectedId))
+      if (params.has('editar')) {
+        const next = new URLSearchParams(params)
+        next.delete('editar')
+        setParams(next, { replace: true })
+      }
     } catch (reason) {
       setError(
-        reason instanceof Error
-          ? reason.message
-          : 'Não foi possível registrar o relatório de acompanhamento.',
+          reason instanceof Error
+              ? reason.message
+              : 'Não foi possível salvar o relatório de acompanhamento.',
       )
     } finally {
       setPending(false)
     }
   }
 
+  async function handleDelete(item: RelatorioAcompanhamento) {
+    if (
+        !window.confirm(
+            `Tem certeza de que deseja excluir o relatório de ${item.componenteCurricular} (${item.periodoLetivo})?`,
+        )
+    ) {
+      return
+    }
+    setError('')
+    setSuccess('')
+    try {
+      await api.excluirRelatorio(item.id)
+      setRelatorios((prev) => prev.filter((r) => r.id !== item.id))
+      if (editingRelatorio?.id === item.id) {
+        resetForm()
+      }
+      setSuccess('Relatório excluído com sucesso.')
+    } catch (reason) {
+      setError(
+          reason instanceof Error
+              ? reason.message
+              : 'Não foi possível excluir o relatório.',
+      )
+    }
+  }
+
   const relatoriosVisiveis = alunoId
-    ? relatorios.filter((item) => item.alunoId === Number(alunoId))
-    : relatorios
+      ? relatorios.filter((item) => item.alunoId === Number(alunoId))
+      : relatorios
 
   return (
-    <>
-      <PageTitle
-        eyebrow="ACOMPANHAMENTO INDIVIDUALIZADO"
-        title="Relatório de acompanhamento"
-        description="Registre e consulte o desenvolvimento acadêmico, cognitivo e socioemocional do estudante."
-      />
-      {loading ? (
-        <Loading />
-      ) : loadError ? (
-        <>
-          <Notice>{loadError}</Notice>
-          <button className="button secondary" onClick={retry}>
-            Tentar novamente
-          </button>
-        </>
-      ) : (
-        <div className="form-layout">
-          <section className="panel form-panel">
-            <div className="panel-heading">
+      <>
+        <PageTitle
+            eyebrow="ACOMPANHAMENTO INDIVIDUALIZADO"
+            title="Relatório de acompanhamento"
+            description="Registre, edite e consulte o desenvolvimento acadêmico, cognitivo e socioemocional do estudante."
+        />
+        {loading ? (
+            <Loading />
+        ) : loadError ? (
+            <>
+              <Notice>{loadError}</Notice>
+              <button className="button secondary" onClick={retry}>
+                Tentar novamente
+              </button>
+            </>
+        ) : (
+            <div className="form-layout">
+              <section className="panel form-panel">
+                <div className="panel-heading">
               <span className="section-icon">
                 <FileCheck2 size={22} />
               </span>
-              <div>
-                <h2>Preencher relatório de acompanhamento</h2>
-                <p>Os campos marcados com * são obrigatórios.</p>
-              </div>
-            </div>
-            {error && <Notice>{error}</Notice>}
-            {success && <Notice success>{success}</Notice>}
-            <form onSubmit={submit} noValidate>
-              <fieldset disabled={pending}>
-                <div className="form-grid">
-                  <div className="field full">
-                    <label htmlFor="relatorio-aluno">Aluno *</label>
-                    <select
-                      id="relatorio-aluno"
-                      name="alunoId"
-                      value={alunoId}
-                      onChange={(event) => setAlunoId(event.target.value)}
-                      required
-                    >
-                      <option value="">Selecione o aluno</option>
-                      {alunos?.map((aluno) => (
-                        <option key={aluno.idAluno} value={aluno.idAluno}>
-                          {aluno.nome} · {aluno.matricula} ({aluno.curso})
-                        </option>
-                      ))}
-                    </select>
+                  <div>
+                    <h2>
+                      {editingRelatorio
+                          ? 'Editar relatório de acompanhamento'
+                          : 'Preencher relatório de acompanhamento'}
+                    </h2>
+                    <p>
+                      {editingRelatorio
+                          ? `Editando relatório de ${editingRelatorio.componenteCurricular} (${editingRelatorio.periodoLetivo}).`
+                          : 'Os campos marcados com * são obrigatórios.'}
+                    </p>
                   </div>
-                  <div className="field">
-                    <label htmlFor="periodoLetivo">Período letivo *</label>
-                    <input
-                      id="periodoLetivo"
-                      name="periodoLetivo"
-                      placeholder="Ex.: 2026.2"
-                      maxLength={50}
-                      required
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="dataRelatorio">Data do relatório *</label>
-                    <input
-                      id="dataRelatorio"
-                      name="dataRelatorio"
-                      type="date"
-                      defaultValue={localDate()}
-                      required
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="componenteCurricular">
-                      Componente curricular *
-                    </label>
-                    <input
-                      id="componenteCurricular"
-                      name="componenteCurricular"
-                      placeholder="Disciplina ou atividade"
-                      maxLength={150}
-                      required
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="docente">Docente *</label>
-                    <input
-                      id="docente"
-                      name="docente"
-                      placeholder="Nome do docente responsável"
-                      maxLength={150}
-                      required
-                    />
-                  </div>
-
-                  {OPCOES_ASPECTOS.map(({ grupo, titulo, opcoes }) => (
-                    <div className="field full" key={grupo}>
-                      <span className="field-group-title">{titulo}</span>
-                      <div className="checkbox-grid">
-                        {opcoes.map((opcao) => {
-                          const checked = aspectosSelecionados.some(
-                            (item) =>
-                              item.grupo === grupo && item.opcao === opcao,
-                          )
-                          return (
-                            <label key={opcao} className="checkbox-option">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => toggleAspecto(grupo, opcao)}
-                              />
-                              <span>{opcao}</span>
-                            </label>
-                          )
-                        })}
+                  {editingRelatorio && (
+                      <button
+                          type="button"
+                          className="button secondary"
+                          onClick={cancelEdit}
+                      >
+                        <X size={16} />
+                        Cancelar edição
+                      </button>
+                  )}
+                </div>
+                {error && <Notice>{error}</Notice>}
+                {success && <Notice success>{success}</Notice>}
+                <form onSubmit={submit} noValidate>
+                  <fieldset disabled={pending}>
+                    <div className="form-grid">
+                      <div className="field full">
+                        <label htmlFor="relatorio-aluno">Aluno *</label>
+                        <select
+                            id="relatorio-aluno"
+                            name="alunoId"
+                            value={alunoId}
+                            onChange={(event) => setAlunoId(event.target.value)}
+                            required
+                        >
+                          <option value="">Selecione o aluno</option>
+                          {alunos?.map((aluno) => (
+                              <option key={aluno.idAluno} value={aluno.idAluno}>
+                                {aluno.nome} · {aluno.matricula} ({aluno.curso})
+                              </option>
+                          ))}
+                        </select>
                       </div>
-                    </div>
-                  ))}
+                      <div className="field">
+                        <label htmlFor="periodoLetivo">Período letivo *</label>
+                        <input
+                            id="periodoLetivo"
+                            name="periodoLetivo"
+                            placeholder="Ex.: 2026.2"
+                            maxLength={50}
+                            value={periodoLetivo}
+                            onChange={(event) => setPeriodoLetivo(event.target.value)}
+                            required
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="dataRelatorio">Data do relatório *</label>
+                        <input
+                            id="dataRelatorio"
+                            name="dataRelatorio"
+                            type="date"
+                            value={dataRelatorio}
+                            onChange={(event) => setDataRelatorio(event.target.value)}
+                            required
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="componenteCurricular">
+                          Componente curricular *
+                        </label>
+                        <input
+                            id="componenteCurricular"
+                            name="componenteCurricular"
+                            placeholder="Disciplina ou atividade"
+                            maxLength={150}
+                            value={componenteCurricular}
+                            onChange={(event) =>
+                                setComponenteCurricular(event.target.value)
+                            }
+                            required
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="docente">Docente *</label>
+                        <input
+                            id="docente"
+                            name="docente"
+                            placeholder="Nome do docente responsável"
+                            maxLength={150}
+                            value={docente}
+                            onChange={(event) => setDocente(event.target.value)}
+                            required
+                        />
+                      </div>
 
-                  <div className="field full">
-                    <label htmlFor="comentarioRelacionamento">
-                      Comentário sobre relacionamento
-                    </label>
-                    <textarea
-                      id="comentarioRelacionamento"
-                      name="comentarioRelacionamento"
-                      rows={2}
-                      placeholder="Observações sobre interação e convivência…"
-                    />
-                  </div>
-                  <div className="field full">
-                    <label htmlFor="comentarioCognitivo">
-                      Comentário cognitivo
-                    </label>
-                    <textarea
-                      id="comentarioCognitivo"
-                      name="comentarioCognitivo"
-                      rows={2}
-                      placeholder="Observações sobre compreensão e aprendizagem…"
-                    />
-                  </div>
-                  <div className="field full">
-                    <label htmlFor="comentarioSocioemocional">
-                      Comentário socioemocional
-                    </label>
-                    <textarea
-                      id="comentarioSocioemocional"
-                      name="comentarioSocioemocional"
-                      rows={2}
-                      placeholder="Observações sobre autonomia, motivação e adaptação…"
-                    />
-                  </div>
+                      {OPCOES_ASPECTOS.map(({ grupo, titulo, opcoes }) => (
+                          <div className="field full" key={grupo}>
+                            <span className="field-group-title">{titulo}</span>
+                            <div className="checkbox-grid">
+                              {opcoes.map((opcao) => {
+                                const checked = aspectosSelecionados.some(
+                                    (item) =>
+                                        item.grupo === grupo && item.opcao === opcao,
+                                )
+                                return (
+                                    <label key={opcao} className="checkbox-option">
+                                      <input
+                                          type="checkbox"
+                                          checked={checked}
+                                          onChange={() => toggleAspecto(grupo, opcao)}
+                                      />
+                                      <span>{opcao}</span>
+                                    </label>
+                                )
+                              })}
+                            </div>
+                          </div>
+                      ))}
 
-                  <div className="field full">
-                    <div className="subform-header">
+                      <div className="field full">
+                        <label htmlFor="comentarioRelacionamento">
+                          Comentário sobre relacionamento
+                        </label>
+                        <textarea
+                            id="comentarioRelacionamento"
+                            name="comentarioRelacionamento"
+                            rows={2}
+                            placeholder="Observações sobre interação e convivência…"
+                            value={comentarioRelacionamento}
+                            onChange={(event) =>
+                                setComentarioRelacionamento(event.target.value)
+                            }
+                        />
+                      </div>
+                      <div className="field full">
+                        <label htmlFor="comentarioCognitivo">
+                          Comentário cognitivo
+                        </label>
+                        <textarea
+                            id="comentarioCognitivo"
+                            name="comentarioCognitivo"
+                            rows={2}
+                            placeholder="Observações sobre compreensão e aprendizagem…"
+                            value={comentarioCognitivo}
+                            onChange={(event) =>
+                                setComentarioCognitivo(event.target.value)
+                            }
+                        />
+                      </div>
+                      <div className="field full">
+                        <label htmlFor="comentarioSocioemocional">
+                          Comentário socioemocional
+                        </label>
+                        <textarea
+                            id="comentarioSocioemocional"
+                            name="comentarioSocioemocional"
+                            rows={2}
+                            placeholder="Observações sobre autonomia, motivação e adaptação…"
+                            value={comentarioSocioemocional}
+                            onChange={(event) =>
+                                setComentarioSocioemocional(event.target.value)
+                            }
+                        />
+                      </div>
+
+                      <div className="field full">
+                        <div className="subform-header">
                       <span className="field-group-title">
                         Habilidades desenvolvidas (até 7)
                       </span>
-                      {habilidades.length < 7 && (
-                        <button
-                          type="button"
-                          className="button secondary"
-                          onClick={addHabilidade}
-                        >
-                          <Plus size={16} />
-                          Adicionar habilidade
-                        </button>
-                      )}
-                    </div>
-                    <div className="dynamic-list">
-                      {habilidades.map((item, index) => (
-                        <div className="dynamic-row" key={index}>
-                          <div className="field">
-                            <label htmlFor={`habilidade-${index}`}>
-                              Habilidade {index + 1}
-                            </label>
-                            <input
-                              id={`habilidade-${index}`}
-                              placeholder="Descreva a habilidade trabalhada"
-                              value={item.habilidadeDesenvolvida}
-                              onChange={(event) =>
-                                updateHabilidade(index, {
-                                  habilidadeDesenvolvida: event.target.value,
-                                })
-                              }
-                            />
-                          </div>
-                          <div className="field">
-                            <label htmlFor={`nivel-${index}`}>
-                              Nível de aprendizado {index + 1}
-                            </label>
-                            <select
-                              id={`nivel-${index}`}
-                              value={item.nivelAprendizado}
-                              onChange={(event) =>
-                                updateHabilidade(index, {
-                                  nivelAprendizado: event.target
-                                    .value as NivelAprendizado,
-                                })
-                              }
-                            >
-                              <option value="SATISFATORIO">Satisfatório</option>
-                              <option value="BOM">Bom</option>
-                              <option value="OTIMO">Ótimo</option>
-                            </select>
-                          </div>
-                          <div className="field full">
-                            <label htmlFor={`obs-habilidade-${index}`}>
-                              Observações da habilidade {index + 1}
-                            </label>
-                            <div className="inline-input-row">
-                              <input
-                                id={`obs-habilidade-${index}`}
-                                placeholder="Observações complementares (opcional)"
-                                value={item.observacoes}
-                                onChange={(event) =>
-                                  updateHabilidade(index, {
-                                    observacoes: event.target.value,
-                                  })
-                                }
-                              />
-                              {habilidades.length > 1 && (
-                                <button
+                          {habilidades.length < 7 && (
+                              <button
                                   type="button"
-                                  className="icon-button"
-                                  aria-label={`Remover habilidade ${index + 1}`}
-                                  onClick={() => removeHabilidade(index)}
-                                >
-                                  <Trash2 size={16} />
-                                </button>
-                              )}
-                            </div>
-                          </div>
+                                  className="button secondary"
+                                  onClick={addHabilidade}
+                              >
+                                <Plus size={16} />
+                                Adicionar habilidade
+                              </button>
+                          )}
                         </div>
-                      ))}
+                        <div className="dynamic-list">
+                          {habilidades.map((item, index) => (
+                              <div className="dynamic-row" key={index}>
+                                <div className="field">
+                                  <label htmlFor={`habilidade-${index}`}>
+                                    Habilidade {index + 1}
+                                  </label>
+                                  <input
+                                      id={`habilidade-${index}`}
+                                      placeholder="Descreva a habilidade trabalhada"
+                                      value={item.habilidadeDesenvolvida}
+                                      onChange={(event) =>
+                                          updateHabilidade(index, {
+                                            habilidadeDesenvolvida: event.target.value,
+                                          })
+                                      }
+                                  />
+                                </div>
+                                <div className="field">
+                                  <label htmlFor={`nivel-${index}`}>
+                                    Nível de aprendizado {index + 1}
+                                  </label>
+                                  <select
+                                      id={`nivel-${index}`}
+                                      value={item.nivelAprendizado}
+                                      onChange={(event) =>
+                                          updateHabilidade(index, {
+                                            nivelAprendizado: event.target
+                                                .value as NivelAprendizado,
+                                          })
+                                      }
+                                  >
+                                    <option value="SATISFATORIO">Satisfatório</option>
+                                    <option value="BOM">Bom</option>
+                                    <option value="OTIMO">Ótimo</option>
+                                  </select>
+                                </div>
+                                <div className="field full">
+                                  <label htmlFor={`obs-habilidade-${index}`}>
+                                    Observações da habilidade {index + 1}
+                                  </label>
+                                  <div className="inline-input-row">
+                                    <input
+                                        id={`obs-habilidade-${index}`}
+                                        placeholder="Observações complementares (opcional)"
+                                        value={item.observacoes}
+                                        onChange={(event) =>
+                                            updateHabilidade(index, {
+                                              observacoes: event.target.value,
+                                            })
+                                        }
+                                    />
+                                    {habilidades.length > 1 && (
+                                        <button
+                                            type="button"
+                                            className="icon-button"
+                                            aria-label={`Remover habilidade ${index + 1}`}
+                                            onClick={() => removeHabilidade(index)}
+                                        >
+                                          <Trash2 size={16} />
+                                        </button>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="field full">
+                        <label htmlFor="avancosGerais">Avanços gerais</label>
+                        <textarea
+                            id="avancosGerais"
+                            name="avancosGerais"
+                            rows={2}
+                            placeholder="Principais avanços percebidos no período…"
+                            value={avancosGerais}
+                            onChange={(event) => setAvancosGerais(event.target.value)}
+                        />
+                      </div>
+                      <div className="field full">
+                        <label htmlFor="relatoDificuldades">
+                          Relato de dificuldades
+                        </label>
+                        <textarea
+                            id="relatoDificuldades"
+                            name="relatoDificuldades"
+                            rows={2}
+                            placeholder="Principais dificuldades identificadas…"
+                            value={relatoDificuldades}
+                            onChange={(event) =>
+                                setRelatoDificuldades(event.target.value)
+                            }
+                        />
+                      </div>
+                      <div className="field full">
+                        <label htmlFor="fatoresExternos">Fatores externos</label>
+                        <textarea
+                            id="fatoresExternos"
+                            name="fatoresExternos"
+                            rows={2}
+                            placeholder="Fatores externos relevantes ao acompanhamento…"
+                            value={fatoresExternos}
+                            onChange={(event) =>
+                                setFatoresExternos(event.target.value)
+                            }
+                        />
+                      </div>
+                      <div className="field full">
+                        <label htmlFor="parecer">Parecer conclusivo *</label>
+                        <textarea
+                            id="parecer"
+                            name="parecer"
+                            rows={3}
+                            placeholder="Síntese e encaminhamentos do relatório…"
+                            value={parecer}
+                            onChange={(event) => setParecer(event.target.value)}
+                            required
+                        />
+                      </div>
                     </div>
+                  </fieldset>
+                  <div className="form-actions">
+                    {editingRelatorio && (
+                        <button
+                            type="button"
+                            className="button secondary"
+                            onClick={cancelEdit}
+                            disabled={pending}
+                        >
+                          Cancelar
+                        </button>
+                    )}
+                    <button
+                        type="submit"
+                        className="button primary"
+                        disabled={pending}
+                    >
+                      {pending
+                          ? 'Salvando…'
+                          : editingRelatorio
+                              ? 'Salvar alterações'
+                              : 'Salvar relatório'}
+                    </button>
                   </div>
+                </form>
+              </section>
 
-                  <div className="field full">
-                    <label htmlFor="avancosGerais">Avanços gerais</label>
-                    <textarea
-                      id="avancosGerais"
-                      name="avancosGerais"
-                      rows={2}
-                      placeholder="Principais avanços percebidos no período…"
-                    />
-                  </div>
-                  <div className="field full">
-                    <label htmlFor="relatoDificuldades">
-                      Relato de dificuldades
-                    </label>
-                    <textarea
-                      id="relatoDificuldades"
-                      name="relatoDificuldades"
-                      rows={2}
-                      placeholder="Principais dificuldades identificadas…"
-                    />
-                  </div>
-                  <div className="field full">
-                    <label htmlFor="fatoresExternos">Fatores externos</label>
-                    <textarea
-                      id="fatoresExternos"
-                      name="fatoresExternos"
-                      rows={2}
-                      placeholder="Fatores externos relevantes ao acompanhamento…"
-                    />
-                  </div>
-                  <div className="field full">
-                    <label htmlFor="parecer">Parecer conclusivo *</label>
-                    <textarea
-                      id="parecer"
-                      name="parecer"
-                      rows={3}
-                      placeholder="Síntese e encaminhamentos do relatório…"
-                      required
-                    />
-                  </div>
-                </div>
-              </fieldset>
-              <div className="form-actions">
-                <button
-                  type="submit"
-                  className="button primary"
-                  disabled={pending}
-                >
-                  {pending ? 'Salvando…' : 'Salvar relatório'}
-                </button>
-              </div>
-            </form>
-          </section>
-
-          <section className="panel">
-            <div className="panel-heading">
-              <div>
-                <h2>
-                  Relatórios registrados{' '}
-                  <span className="count-badge">
+              <section className="panel">
+                <div className="panel-heading">
+                  <div>
+                    <h2>
+                      Relatórios registrados{' '}
+                      <span className="count-badge">
                     {relatoriosVisiveis.length}
                   </span>
-                </h2>
-                <p>
-                  Consulte os relatórios de acompanhamento emitidos para os
-                  estudantes.
-                </p>
-              </div>
-            </div>
-            {loadingRelatorios ? (
-              <Loading />
-            ) : relatoriosError ? (
-              <>
-                <Notice>{relatoriosError}</Notice>
-                <button
-                  className="button secondary"
-                  onClick={() => setRevision((value) => value + 1)}
-                >
-                  Tentar novamente
-                </button>
-              </>
-            ) : relatoriosVisiveis.length === 0 ? (
-              <Empty title="Nenhum relatório registrado">
-                Preencha o formulário acima para registrar o primeiro relatório
-                de acompanhamento.
-              </Empty>
-            ) : (
-              <ul className="timeline">
-                {relatoriosVisiveis.map((item) => {
-                  const estudante = alunos?.find(
-                    (aluno) => aluno.idAluno === item.alunoId,
-                  )
-                  return (
-                    <li key={item.id}>
+                    </h2>
+                    <p>
+                      Consulte os relatórios de acompanhamento emitidos para os
+                      estudantes.
+                    </p>
+                  </div>
+                </div>
+                {loadingRelatorios ? (
+                    <Loading />
+                ) : relatoriosError ? (
+                    <>
+                      <Notice>{relatoriosError}</Notice>
+                      <button
+                          className="button secondary"
+                          onClick={() => setRevision((value) => value + 1)}
+                      >
+                        Tentar novamente
+                      </button>
+                    </>
+                ) : relatoriosVisiveis.length === 0 ? (
+                    <Empty title="Nenhum relatório registrado">
+                      Preencha o formulário acima para registrar o primeiro relatório
+                      de acompanhamento.
+                    </Empty>
+                ) : (
+                    <ul className="timeline">
+                      {relatoriosVisiveis.map((item) => {
+                        const estudante = alunos?.find(
+                            (aluno) => aluno.idAluno === item.alunoId,
+                        )
+                        return (
+                            <li key={item.id}>
                       <span className="timeline-dot">
                         <FileCheck2 size={16} />
                       </span>
-                      <article>
-                        <PdfButton tipo="relatorio" id={item.id} />
-                        <div className="timeline-header">
-                          <h3>
-                            {item.componenteCurricular} · {item.periodoLetivo}
-                          </h3>
-                          <span>{formatDate(item.dataRelatorio)}</span>
-                        </div>
-                        <p className="professional">
-                          {estudante
-                            ? `${estudante.nome} (${estudante.matricula}) · `
-                            : ''}
-                          Docente: {item.docente}
-                        </p>
-                        <p className="observations">{item.parecer}</p>
-                        {item.aspectos?.length > 0 && (
-                          <ul className="attachments">
-                            {item.aspectos.map((aspecto, idx) => (
-                              <li
-                                key={`${aspecto.grupo}-${aspecto.opcao}-${idx}`}
-                              >
-                                {aspecto.opcao}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        {item.habilidades?.length > 0 && (
-                          <ul className="attachments">
-                            {item.habilidades.map((hab, idx) => (
-                              <li key={`${hab.ordem}-${idx}`}>
-                                {hab.habilidadeDesenvolvida} (
-                                {NIVEIS_LABELS[hab.nivelAprendizado] ||
-                                  hab.nivelAprendizado}
-                                )
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        <RelatorioAnexos
-                          id={item.id}
-                          documentos={item.documentos}
-                          onUpdate={(docs) =>
-                            setRelatorios((current) =>
-                              current.map((relatorio) =>
-                                relatorio.id === item.id
-                                  ? { ...relatorio, documentos: docs }
-                                  : relatorio,
-                              ),
-                            )
-                          }
-                        />
-                      </article>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </section>
-        </div>
-      )}
-    </>
+                              <article>
+                                <div className="timeline-header">
+                                  <h3>
+                                    {item.componenteCurricular} · {item.periodoLetivo}
+                                  </h3>
+                                  <div className="row-actions">
+                                    <span>{formatDate(item.dataRelatorio)}</span>
+                                    <button
+                                        type="button"
+                                        className="row-action"
+                                        aria-label="Editar relatório"
+                                        title="Editar relatório"
+                                        onClick={() => startEdit(item)}
+                                    >
+                                      <Pencil size={15} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="row-action danger-action"
+                                        aria-label="Excluir relatório"
+                                        title="Excluir relatório"
+                                        onClick={() => void handleDelete(item)}
+                                    >
+                                      <Trash2 size={15} />
+                                    </button>
+                                  </div>
+                                </div>
+                                <PdfButton tipo="relatorio" id={item.id} />
+                                <p className="professional">
+                                  {estudante
+                                      ? `${estudante.nome} (${estudante.matricula}) · `
+                                      : ''}
+                                  Docente: {item.docente}
+                                </p>
+                                <p className="observations">{item.parecer}</p>
+                                {item.aspectos?.length > 0 && (
+                                    <ul className="attachments">
+                                      {item.aspectos.map((aspecto, idx) => (
+                                          <li
+                                              key={`${aspecto.grupo}-${aspecto.opcao}-${idx}`}
+                                          >
+                                            {aspecto.opcao}
+                                          </li>
+                                      ))}
+                                    </ul>
+                                )}
+                                {item.habilidades?.length > 0 && (
+                                    <ul className="attachments">
+                                      {item.habilidades.map((hab, idx) => (
+                                          <li key={`${hab.ordem}-${idx}`}>
+                                            {hab.habilidadeDesenvolvida} (
+                                            {NIVEIS_LABELS[hab.nivelAprendizado] ||
+                                                hab.nivelAprendizado}
+                                            )
+                                          </li>
+                                      ))}
+                                    </ul>
+                                )}
+                                <RelatorioAnexos
+                                    id={item.id}
+                                    documentos={item.documentos}
+                                    onUpdate={(docs) =>
+                                        setRelatorios((current) =>
+                                            current.map((relatorio) =>
+                                                relatorio.id === item.id
+                                                    ? { ...relatorio, documentos: docs }
+                                                    : relatorio,
+                                            ),
+                                        )
+                                    }
+                                />
+                              </article>
+                            </li>
+                        )
+                      })}
+                    </ul>
+                )}
+              </section>
+            </div>
+        )}
+      </>
   )
 }
