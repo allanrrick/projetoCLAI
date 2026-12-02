@@ -1,64 +1,128 @@
 # Projeto CLAI
 
-Sistema web desenvolvido com finalidade acadêmica para a **Coordenação Local de Acessibilidade e Inclusão (CLAI)** do **IFPB — Campus Cajazeiras**.
+Sistema acadêmico da Coordenação Local de Acessibilidade e Inclusão do IFPB — Campus Cajazeiras.
 
-## Sobre
+A aplicação reúne alunos, atendimentos e histórico paginado, relatórios de acompanhamento com anexos para assinatura, PEI, PEA e planos de ação. O perfil do aluno centraliza documentos, indicadores e atalhos para criar novos registros. Os documentos estruturados e os atendimentos podem ser exportados em PDF.
 
-O sistema apoia os profissionais da CLAI no acompanhamento pedagógico e institucional de estudantes atendidos pela coordenação. A plataforma centraliza:
+## Execução local com Docker
 
-- **Gestão de Alunos**: cadastro e consulta de perfis de estudantes (matrícula, nome completo, curso, e-mail e situação cadastral), prevenindo registros duplicados.
-- **Registro de Atendimentos**: documentação estruturada de cada atendimento realizado com data, horário, profissional responsável, observações detalhadas e upload de documentos comprobatórios ou orientações (PDF, PNG, JPEG).
-- **Histórico Cronológico**: visualização da linha do tempo de atendimentos por estudante, com busca textual (observações, profissional e anexos), filtro por período e ordenação cronológica.
-- **Controle de Acesso e Permissões**: autenticação por sessão, cadastro de usuários com proteção criptográfica de credenciais e controle de acesso baseado em perfis (`PROFISSIONAL_CLAI` com acesso completo e `ASSISTENTE` com acesso restrito à consulta de alunos).
+Pré-requisitos: Git, Docker Engine/Desktop em execução e Docker Compose v2 (`docker compose version`). A stack usa PostgreSQL **17**, Java **21** e Node **22**; não é preciso instalá-los no computador quando se usa Docker.
 
-## Stack Utilizada
+```bash
+git clone https://github.com/allanrrick/projetoCLAI.git
+cd projetoCLAI/apps/backend
+docker compose up --build -d
+```
 
-### Backend (`apps/backend`)
-- **Java**: 21
-- **Spring Boot**: 4.1.1 (`spring-boot-starter-webmvc`, `spring-boot-starter-data-jpa`, `spring-boot-starter-validation`, `spring-boot-starter-jdbc`)
-- **Hibernate ORM**: 7.4.5.Final
-- **Banco de Dados**: PostgreSQL (driver `org.postgresql:postgresql`)
-- **Lombok**: 1.18.x
-- **Gerenciador de Build**: Apache Maven (`mvnw` incluso)
+O compose local já define os valores de desenvolvimento. **Não é necessário criar `.env`**. O backend usa explicitamente o perfil `dev`, conecta ao serviço `postgres:5432` e espera o healthcheck do banco. O frontend usa o proxy `/api` para acessar o backend, inclusive dentro dos containers.
 
-### Frontend (`apps/frontend`)
-- **React**: 19.2.8
-- **React DOM**: 19.2.8
-- **React Router DOM**: 7.18.4
-- **TypeScript**: ~6.0.2
-- **Vite**: 8.3.0
-- **Lucide React**: 1.57.0 (ícones)
-- **Qualidade e Testes**: Oxlint 1.81.0, Prettier 3.9.10 e Playwright 1.64.1 (testes E2E)
+- Interface: **http://localhost:5173** (HTTP).
+- API: http://localhost:8080.
+- PostgreSQL local: `localhost:5433`, banco `claiDB`, usuário `clai`, senha `clai-dev-only`.
+- Profissional de demonstração: `coordenacao@clai.ifpb.edu.br` / `clai123456`.
+- Conta somente de consulta: `consulta@clai.ifpb.edu.br` / `clai123456`.
 
-## Guia de Instalação e Execução
+As credenciais acima são exclusivas de desenvolvimento. O seed SQL fica em `db/dev` e é carregado somente no perfil `dev`. Não há inicializador automático de usuários em produção.
 
-Certifique-se de que o Docker Setup está instalado e rodando no seu PC.
+```bash
+docker compose logs -f backend
+docker compose ps
+docker compose down
+```
 
-- Abra o projeto na IDE que preferir.
-- Configure as variaveis de ambiente no .env
-- Abra um novo terminal e execute
+`down` preserva banco e anexos. O volume `postgres17_data` armazena o banco; `uploads_data` armazena os arquivos. `UPLOAD_DIR` configura a pasta no backend. O limite é de 10 MB por arquivo; os anexos dos relatórios aceitam até 5 PDF/PNG/JPEG por envio, validados também no servidor.
+
+Caso as portas estejam ocupadas, ajuste apenas para esse comando:
+
+```bash
+BACKEND_PORT=8081 FRONTEND_PORT=5175 DB_LOCAL_PORT=5434 docker compose up --build -d
+```
+
+Versões antigas do compose usavam PostgreSQL 16. O volume de 17 tem um nome diferente para não abrir arquivos de 16 com outra versão. Para aproveitar dados existentes, faça `pg_dump` no banco antigo e restaure em 17 antes de iniciar a aplicação. Não apague o volume antigo sem validar a cópia. Preserve também os anexos antigos antes de recriar containers. Com o novo backend criado, restaure os arquivos na pasta montada, mantendo seus nomes:
+
+```bash
+docker compose cp ./backup-uploads/. backend:/app/uploads/
+```
+
+## Execução local sem containers da aplicação
+
+Instale Java 21, Node 22.12+ e PostgreSQL 17 (ou suba apenas o banco com o compose).
 
 ```bash
 cd apps/backend
-docker compose up -d
+docker compose up -d postgres
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-- Espere as aplicações iniciarem
+Em outro terminal:
 
-Abra esse link no seu navegador https://localhost:5173
+```bash
+cd apps/frontend
+npm ci
+npm run dev
+```
 
-### Modo de Demonstração (sem backend)
-Caso deseje avaliar apenas a interface com dados fictícios em memória:
+O Vite encaminha `/api` para `http://localhost:8080`. Para outro endereço de backend, use `API_TARGET=http://localhost:8081 npm run dev`. As variáveis do processo têm precedência sobre os valores do perfil; Maven/Java não carregam `.env` automaticamente.
+
+## Banco, perfis e produção
+
+Não há perfil padrão. Selecione **dev** ou **prd** explicitamente. Flyway aplica as migrações versionadas e o Hibernate apenas valida o schema (`ddl-auto=validate`). A sessão de persistência não permanece aberta durante a resposta HTTP (`open-in-view=false`). SQL de diagnóstico é exibido apenas em dev; SSL é exigido na URL de prd.
+
+As migrações V1–V6 já publicadas foram preservadas. V7 converte datas/horas para `DATE`/`TIME`, uniformiza nomes de tabelas no plural, cria o índice para paginação, o campo de busca e a tabela de anexos. Datas inválidas preexistentes devem ser corrigidas antes da atualização; a migração falha sem apagar registros. Não edite migrações já aplicadas nem use `flyway repair` para esconder diferenças.
+
+Para produção, copie `apps/backend/.env.example` para um arquivo privado ou configure as mesmas variáveis no serviço de hospedagem. O exemplo contém as variáveis de **produção**, sem segredos reais. O `.env` não é versionado. No shell Bash, carregue apenas o arquivo criado e conferido por você:
+
+```bash
+cd apps/backend
+set -a
+source .env
+set +a
+./mvnw clean package
+java -jar target/projetoCLAI-0.0.1-SNAPSHOT.jar
+```
+
+O banco de produção precisa aceitar SSL; configure HTTPS no proxy da aplicação, pois o cookie de sessão em prd exige conexão segura. Configure `ALLOWED_ORIGINS` com os endereços HTTPS da interface, separados por vírgula, e monte armazenamento persistente no caminho `UPLOAD_DIR`. O compose fornecido é destinado ao ambiente local.
+
+### Primeiro usuário de produção
+
+Depois de aplicar as migrações em prd, use Python 3 e o cliente `psql` com acesso ao banco. Informe conexão via `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGSSLMODE=require` e `.pgpass` (ou autenticação interativa do PostgreSQL). Na raiz do repositório:
+
+```bash
+python3 scripts/criar-primeiro-usuario.py --nome 'Coordenação CLAI' --email 'coordenacao@sua-instituicao.edu.br'
+```
+
+O script solicita a senha sem exibi-la, gera o hash compatível com a aplicação e só cria uma conta se a tabela estiver vazia. Não altera contas existentes. Também aceita `--container NOME` para executar `psql` em um container local; nesse caso configure `PGUSER` e `PGDATABASE`.
+
+A restrição do cadastro público e a adoção do Spring Security permanecem para a etapa futura orientada pelo professor na [avaliação #52](https://github.com/allanrrick/projetoCLAI/issues/52). O planejamento está em [docs/planejamento-seguranca-usuarios.md](docs/planejamento-seguranca-usuarios.md).
+
+## Demonstração e validação
+
 ```bash
 cd apps/frontend
 npm ci
 npm run dev:demo
 ```
 
-## Fluxo de Contribuição
+A demonstração usa dados fictícios em memória. Alterações e anexos desaparecem ao recarregar. Exportar PDF exige o backend conectado.
 
-O fluxo de branches (Git Flow) e o padrão de commits estão descritos em [CONTRIBUTING.md](CONTRIBUTING.md).
+```bash
+# Na raiz
+./apps/backend/mvnw -f apps/backend/pom.xml test
+cd apps/frontend
+npm run build
+npm run lint
+npx playwright install chromium
+npm run test:e2e
+```
+
+Testes de backend usam H2 e não alteram o banco local. Para validar também migrações novas e a atualização de V6 com dados preservados, suba o PostgreSQL 17 local e execute:
+
+```bash
+CLAI_TEST_POSTGRES_URL=jdbc:postgresql://localhost:5433/claiDB ./apps/backend/mvnw -f apps/backend/pom.xml test
+```
+
+Esse teste cria e remove bancos temporários próprios. A conexão precisa de permissão para criar bancos; as variáveis opcionais `CLAI_TEST_POSTGRES_USER` e `CLAI_TEST_POSTGRES_PASSWORD` alteram as credenciais locais. H2 não substitui essa conferência. Detalhes do frontend estão em [apps/frontend/README.md](apps/frontend/README.md) e o fluxo de contribuição em [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Equipe
 
-Pedro Rennan, Allan Rick, Jhean Lucas, Rhamede Maciel, Nicolas Emídio
+Pedro Rennan, Allan Rick, Jhean Lucas, Rhamede Maciel e Nicolas Emídio.

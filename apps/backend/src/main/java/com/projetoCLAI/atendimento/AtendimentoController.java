@@ -11,7 +11,6 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -28,8 +27,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -86,20 +83,29 @@ public class AtendimentoController {
     }
 
 	@GetMapping("/{matricula}")
-	public ResponseEntity<List<HistoricoAtendimentoDTO>> listarPorMatricula(
+	public ResponseEntity<?> listarPorMatricula(
 			@PathVariable String matricula,
 			@RequestParam(required = false) String q,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim,
-			@RequestParam(defaultValue = "desc") String ordem) {
+			@RequestParam(defaultValue = "desc") String ordem,
+			@RequestParam(required = false) Integer page,
+			@RequestParam(defaultValue = "20") int size) {
 		if (!alunoRepository.existsByMatricula(matricula)) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Aluno não encontrado com a matrícula: " + matricula);
 		}
 
+		if (page != null) {
+			var pagina = atendimentoService.consultarPagina(matricula, q, inicio, fim, ordem, page, size);
+			return ResponseEntity.ok(new PaginaHistorico(pagina.getContent(), pagina.getNumber(), pagina.getSize(),
+					pagina.getTotalElements(), pagina.isLast()));
+		}
 		List<HistoricoAtendimentoDTO> atendimentos = atendimentoService
 				.consultarHistorico(matricula, q, inicio, fim, ordem);
 		return ResponseEntity.ok(atendimentos);
 	}
+
+	public record PaginaHistorico(List<HistoricoAtendimentoDTO> content, int number, int size, long totalElements, boolean last) {}
 
 	@ExceptionHandler(ResponseStatusException.class)
 	public ResponseEntity<ProblemDetail> tratarErro(ResponseStatusException exception) {
@@ -108,25 +114,12 @@ public class AtendimentoController {
 
     @GetMapping("/documentos/{nomeFicheiro:.+}")
     public ResponseEntity<Resource> descarregarDocumento(@PathVariable String nomeFicheiro) {
-        try {
-            Path baseDir = Paths.get("uploads").toAbsolutePath().normalize();
-            Path caminho = baseDir.resolve(nomeFicheiro).normalize();
-            if (!caminho.startsWith(baseDir)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Caminho de documento inválido");
-            }
-            Resource recurso = new UrlResource(caminho.toUri());
-
-            if (!recurso.exists() || !recurso.isReadable()) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Documento não encontrado");
-            }
-
-            return ResponseEntity.ok()
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + recurso.getFilename() + "\"")
-                    .body(recurso);
-        } catch (ResponseStatusException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Erro ao aceder ao documento", e);
-        }
+        Resource recurso = fileStorageService.carregar(nomeFicheiro);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, org.springframework.http.ContentDisposition.attachment()
+                        .filename(recurso.getFilename(), java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(recurso);
     }
 }

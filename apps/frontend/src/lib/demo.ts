@@ -442,3 +442,15 @@ export function cadastrarPlanoAcao(input: NovoPlanoAcao): PlanoAcao {
   planosAcao.unshift(novo)
   return structuredClone(novo)
 }
+
+export function anexarRelatorio(id: number, arquivos: File[]) {
+  const item = relatorios.find((relatorio) => relatorio.id === id)
+  if (!item) throw new ApiError('Relatório não encontrado.', 404)
+  const docs = arquivos.map((file) => ({
+    id: crypto.randomUUID(),
+    nome: file.name,
+    url: URL.createObjectURL(file),
+  }))
+  item.documentos = [...(item.documentos || []), ...docs]
+  return docs
+}

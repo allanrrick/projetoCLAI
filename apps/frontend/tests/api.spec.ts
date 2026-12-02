@@ -468,6 +468,8 @@ test('consulta pela matrícula e apresenta a ordem do servidor com data, hora e 
   ])
   expect(consultas.at(-1)?.pathname).toBe('/api/atendimentos/API001')
   expect(Object.fromEntries(consultas.at(-1)!.searchParams)).toEqual({
+    page: '0',
+    size: '20',
     ordem: 'desc',
   })
   await expect(itens.locator('h3')).toHaveText([
@@ -559,6 +561,8 @@ test('aguarda 300 ms após a última alteração da busca e envia o texto aparad
   ])
   expect(consultas).toHaveLength(consultasIniciais + 1)
   expect(Object.fromEntries(consultas.at(-1)!.searchParams)).toEqual({
+    page: '0',
+    size: '20',
     q: 'apoio',
     ordem: 'desc',
   })
@@ -604,6 +608,8 @@ test('combina busca, período e ordem na API e limpa todos os filtros', async ({
     'Apoio para adaptação acadêmica',
   ])
   expect(Object.fromEntries(consultas.at(-1)!.searchParams)).toEqual({
+    page: '0',
+    size: '20',
     q: 'JOSÉ',
     inicio: '2026-10-15',
     fim: '2026-10-15',
@@ -619,6 +625,8 @@ test('combina busca, período e ordem na API e limpa todos os filtros', async ({
     page.getByRole('button', { name: 'Limpar filtros' }),
   ).toHaveCount(0)
   expect(Object.fromEntries(consultas.at(-1)!.searchParams)).toEqual({
+    page: '0',
+    size: '20',
     ordem: 'desc',
   })
   await expect(page.locator('.timeline .observations')).toHaveText([
@@ -843,6 +851,87 @@ test('exibe a mensagem em português de application/problem+json e permite nova 
   await page.getByRole('button', { name: 'Tentar novamente' }).click()
   await expect(page.locator('.timeline > li')).toHaveCount(3)
   await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('exibe observações completas para 1 e 2+ atendimentos e estado vazio apenas com 0 atendimentos, inclusive após recarregar', async ({
+  page,
+}) => {
+  await session(page)
+  const alunoVazio = {
+    ...aluno,
+    idAluno: 2,
+    matricula: 'API002',
+    nome: 'Aluno Sem Histórico',
+  }
+  const alunoUnico = {
+    ...aluno,
+    idAluno: 3,
+    matricula: 'API003',
+    nome: 'Aluno Primeiro Atendimento',
+  }
+  await page.route('**/api/alunos', (route) =>
+    route.fulfill({ json: [aluno, alunoVazio, alunoUnico] }),
+  )
+  await page.route('**/api/atendimentos/API001*', (route) =>
+    route.fulfill({ json: historicoDesc }),
+  )
+  await page.route('**/api/atendimentos/API002*', (route) =>
+    route.fulfill({ json: [] }),
+  )
+  await page.route('**/api/atendimentos/API003*', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 31,
+          data: '2026-10-18',
+          hora: '14:20:00',
+          observacoes: 'Observação real do primeiro atendimento.',
+          profissional: 'Paula Mendes',
+          documentoUrl: null,
+        },
+      ],
+    }),
+  )
+
+  await page.goto('/historico?aluno=2')
+  await expect(
+    page.getByText('Ainda não há atendimentos para este aluno'),
+  ).toBeVisible()
+  await expect(page.locator('.timeline')).toHaveCount(0)
+  await page.reload()
+  await expect(
+    page.getByText('Ainda não há atendimentos para este aluno'),
+  ).toBeVisible()
+
+  await page.getByLabel('Selecione um aluno').selectOption('3')
+  await expect(page.locator('.timeline > li')).toHaveCount(1)
+  await expect(page.locator('.timeline .observations')).toHaveText([
+    'Observação real do primeiro atendimento.',
+  ])
+  await expect(page.locator('.timeline h3')).toHaveText(['18/10/2026'])
+  await expect(page.locator('.timeline .timeline-header > span')).toHaveText([
+    '14:20',
+  ])
+  await expect(page.locator('.timeline .professional')).toHaveText([
+    'Registrado por Paula Mendes',
+  ])
+  await expect(
+    page.getByText('Ainda não há atendimentos para este aluno'),
+  ).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.timeline .observations')).toHaveText([
+    'Observação real do primeiro atendimento.',
+  ])
+
+  await page.getByLabel('Selecione um aluno').selectOption('1')
+  await expect(page.locator('.timeline > li')).toHaveCount(3)
+  await expect(page.locator('.timeline .observations')).toHaveText([
+    'Revisão do plano de apoio',
+    'Apoio para adaptação acadêmica',
+    'Acolhimento inicial',
+  ])
+  await page.reload()
+  await expect(page.locator('.timeline > li')).toHaveCount(3)
 })
 
 test('busca alunos somente a partir de três caracteres e após 300 ms da última alteração', async ({
@@ -1351,4 +1440,224 @@ test('informa erro ou ausência de cursos no cadastro de aluno sem usar uma list
   )
   await page.getByRole('link', { name: 'Abrir cadastros acadêmicos' }).click()
   await expect(page).toHaveURL(/cadastros-academicos$/)
+})
+
+test('pagina o histórico, preserva registros após falha e reinicia ao filtrar', async ({
+  page,
+}) => {
+  await session(page)
+  const records = Array.from({ length: 21 }, (_, index) => ({
+    ...historicoAsc[0],
+    id: index + 1,
+    observacoes: `Registro ${index + 1}`,
+  }))
+  let fail = true
+  const consultas: URL[] = []
+  await page.route('**/api/atendimentos/API001*', (route) => {
+    const url = new URL(route.request().url())
+    consultas.push(url)
+    const number = Number(url.searchParams.get('page'))
+    if (number === 1 && fail) {
+      fail = false
+      return route.fulfill({
+        status: 500,
+        json: { detail: 'Falha temporária' },
+      })
+    }
+    const filtered = url.searchParams.has('q') ? [records[20]] : records
+    return route.fulfill({
+      json: {
+        content: filtered.slice(number * 20, (number + 1) * 20),
+        number,
+        size: 20,
+        totalElements: filtered.length,
+        last: (number + 1) * 20 >= filtered.length,
+      },
+    })
+  })
+  await page.goto('/historico?aluno=1')
+  await expect(page.locator('.timeline > li')).toHaveCount(20)
+  await expect(page.locator('.result-count')).toHaveText(
+    '21 atendimentos encontrados',
+  )
+  await page.getByRole('button', { name: 'Carregar mais atendimentos' }).click()
+  await expect(page.getByRole('alert')).toContainText('Falha temporária')
+  await expect(page.locator('.timeline > li')).toHaveCount(20)
+  await page.getByRole('button', { name: 'Carregar mais atendimentos' }).click()
+  await expect(page.locator('.timeline > li')).toHaveCount(21)
+  await expect(
+    page.getByRole('button', { name: 'Carregar mais atendimentos' }),
+  ).toHaveCount(0)
+  await page.getByLabel('Buscar no histórico').fill('Registro 21')
+  await expect(page.locator('.timeline > li')).toHaveCount(1)
+  expect(consultas.at(-1)?.searchParams.get('page')).toBe('0')
+  await expect(page.locator('.observations')).toHaveText('Registro 21')
+})
+
+test('descarta uma página pendente quando a busca do histórico muda', async ({
+  page,
+}) => {
+  await session(page)
+  let resolvePage: (() => void) | undefined
+  await page.route('**/api/atendimentos/API001*', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.get('page') === '1') {
+      await new Promise<void>((resolve) => {
+        resolvePage = resolve
+      })
+      return route
+        .fulfill({
+          json: {
+            content: [
+              { ...historicoAsc[0], id: 99, observacoes: 'Página antiga' },
+            ],
+            number: 1,
+            size: 20,
+            totalElements: 21,
+            last: true,
+          },
+        })
+        .catch(() => {})
+    }
+    const search = url.searchParams.has('q')
+    return route.fulfill({
+      json: {
+        content: [
+          {
+            ...historicoAsc[0],
+            observacoes: search ? 'Busca nova' : 'Primeira página',
+          },
+        ],
+        number: 0,
+        size: 20,
+        totalElements: search ? 1 : 21,
+        last: search,
+      },
+    })
+  })
+  await page.goto('/historico?aluno=1')
+  await page.getByRole('button', { name: 'Carregar mais atendimentos' }).click()
+  await expect.poll(() => !!resolvePage).toBe(true)
+  await page.getByLabel('Buscar no histórico').fill('nova')
+  await expect(page.locator('.observations')).toHaveText('Busca nova')
+  resolvePage!()
+  await expect(page.locator('.timeline > li')).toHaveCount(1)
+  await expect(page.getByText('Página antiga', { exact: true })).toHaveCount(0)
+})
+
+test('abre perfil com indicadores, documentos e atalhos vinculados ao aluno', async ({
+  page,
+}) => {
+  await session(page)
+  await page.route('**/api/documentos/aluno/1', (route) =>
+    route.fulfill({
+      json: {
+        aluno,
+        totalAtendimentos: 7,
+        totalDocumentos: 2,
+        documentos: [
+          {
+            id: 'relatorio-10',
+            tipo: 'relatorio',
+            nome: 'Relatório · Português',
+            data: '2026-12-01',
+            url: '/documentos/relatorio/10/pdf',
+          },
+          {
+            id: 'anexo-1',
+            tipo: 'anexo',
+            nome: 'Assinatura.pdf',
+            data: '2026-12-01',
+            url: '/relatorios/10/documentos/1',
+          },
+        ],
+      },
+    }),
+  )
+  await page.goto('/alunos')
+  await page.getByRole('link', { name: 'Ver perfil de Aluno da API' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Aluno da API', exact: true }),
+  ).toBeVisible()
+  await expect(page.getByLabel('Indicadores do aluno')).toContainText(
+    '7Atendimentos',
+  )
+  await expect(
+    page.getByRole('link', { name: 'Criar relatório' }),
+  ).toHaveAttribute('href', '/relatorios?aluno=1')
+  await expect(
+    page.getByRole('link', { name: 'Criar PEI', exact: true }),
+  ).toHaveAttribute('href', '/pei?matricula=API001')
+  await expect(
+    page.getByRole('link', { name: 'Baixar anexo' }),
+  ).toHaveAttribute(
+    'href',
+    'http://127.0.0.1:5174/api/relatorios/10/documentos/1',
+  )
+  await page.getByLabel('Tipo de documento').selectOption('pei')
+  await expect(page.getByText('Nenhum documento encontrado')).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true)
+})
+
+test('anexa documentos ao relatório, mantém após recarregar e exporta PDF', async ({
+  page,
+}) => {
+  await session(page)
+  const relatorio = {
+    id: 10,
+    alunoId: 1,
+    periodoLetivo: '2026.2',
+    componenteCurricular: 'Português',
+    docente: 'José',
+    dataRelatorio: '2026-12-01',
+    parecer: 'Evolução acadêmica',
+    aspectos: [],
+    habilidades: [],
+    documentos: [] as { id: number; nome: string; url: string }[],
+  }
+  await page.route('**/api/relatorios', (route) =>
+    route.fulfill({ json: [relatorio] }),
+  )
+  await page.route('**/api/relatorios/10/documentos', async (route) => {
+    expect(route.request().headers()['x-csrf-token']).toBe('csrf-teste')
+    expect(route.request().postData()).toContain('Assinatura.pdf')
+    relatorio.documentos = [
+      { id: 1, nome: 'Assinatura.pdf', url: '/relatorios/10/documentos/1' },
+    ]
+    await route.fulfill({ status: 201, json: relatorio.documentos })
+  })
+  await page.route('**/api/documentos/relatorio/10/pdf', (route) =>
+    route.fulfill({
+      contentType: 'application/pdf',
+      body: '%PDF-1.4\nPDF de teste',
+    }),
+  )
+  await page.goto('/relatorios?aluno=1')
+  const anexos = page.getByRole('region', {
+    name: 'Documentos para assinatura do relatório 10',
+  })
+  await anexos.getByLabel('Anexar documentos', { exact: false }).setInputFiles({
+    name: 'Assinatura.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4\nAssinado'),
+  })
+  await anexos.getByRole('button', { name: 'Enviar documentos' }).click()
+  await expect(
+    anexos.getByRole('link', { name: 'Assinatura.pdf' }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(
+    anexos.getByRole('link', { name: 'Assinatura.pdf' }),
+  ).toHaveAttribute(
+    'href',
+    'http://127.0.0.1:5174/api/relatorios/10/documentos/1',
+  )
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Exportar PDF' }).click()
+  expect((await download).suggestedFilename()).toBe('clai-relatorio-10.pdf')
 })

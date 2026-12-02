@@ -400,13 +400,22 @@ export function Alunos() {
                                 </Link>
                               )}
                               {can('atendimentos:consultar') && (
-                                <Link
-                                  to={`/historico?aluno=${aluno.idAluno}`}
-                                  className="row-action"
-                                  aria-label={`Ver histórico de ${aluno.nome}`}
-                                >
-                                  <ArrowRight size={18} />
-                                </Link>
+                                <>
+                                  <Link
+                                    className="text-button"
+                                    to={`/alunos/${aluno.idAluno}`}
+                                    aria-label={`Ver perfil de ${aluno.nome}`}
+                                  >
+                                    Perfil e documentos
+                                  </Link>
+                                  <Link
+                                    to={`/historico?aluno=${aluno.idAluno}`}
+                                    className="row-action"
+                                    aria-label={`Ver histórico de ${aluno.nome}`}
+                                  >
+                                    <ArrowRight size={18} />
+                                  </Link>
+                                </>
                               )}
                             </div>
                           </td>

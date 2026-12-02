@@ -1,6 +1,7 @@
 package com.projetoCLAI.auth;
 
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -9,6 +10,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfig implements WebMvcConfigurer {
 
     private final AutorizacaoInterceptor autorizacaoInterceptor;
+
+    @Value("${clai.allowed-origins:http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5174,http://localhost:5174}")
+    private String[] allowedOrigins;
 
     public WebConfig(AutorizacaoInterceptor autorizacaoInterceptor) {
         this.autorizacaoInterceptor = autorizacaoInterceptor;
@@ -24,6 +28,8 @@ public class WebConfig implements WebMvcConfigurer {
                         "/atendimentos/**",
                         "/planos-acao",
                         "/planos-acao/**",
+                        "/relatorios", "/relatorios/**",
+                        "/aluno/**", "/documentos/**",
                         "/academico",
                         "/academico/**"
                 )
@@ -33,7 +39,7 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/**")
-                .allowedOrigins("http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:5174", "http://localhost:5174")
+                .allowedOrigins(allowedOrigins)
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH")
                 .allowedHeaders("*")
                 .allowCredentials(true);

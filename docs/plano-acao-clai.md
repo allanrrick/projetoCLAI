@@ -6,7 +6,7 @@ Documento de especificação da matriz de validação, persistência e controle 
 
 | Campo | Tipo | Regra | Observação |
 | :--- | :--- | :--- | :--- |
-| `idAluno` | `Long` | **Obrigatório** | Deve referenciar um aluno existente em `public.aluno(id_aluno)`. |
+| `idAluno` | `Long` | **Obrigatório** | Deve referenciar um aluno existente em `public.alunos(id_aluno)`. |
 | `responsavelNome` | `String(150)` | Opcional | Nome do familiar ou responsável de referência. |
 | `responsavelParentesco` | `String(80)` | Opcional | Vínculo/parentesco com o estudante. |
 | `responsavelContato` | `String(100)` | Opcional | Telefone ou e-mail de contato do responsável. |

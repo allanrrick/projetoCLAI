@@ -97,9 +97,12 @@ class ProjetoClaiApplicationTests {
         // Perfil ASSISTENTE tentando registrar atendimento -> 403
         MockHttpServletRequest reqAssistente = new MockHttpServletRequest("POST", "/atendimentos");
         MockHttpSession sessionAssistente = new MockHttpSession();
+        sessionAssistente.setAttribute(AuthController.ATTR_USUARIO_ID, 1L);
+        sessionAssistente.setAttribute(AuthController.ATTR_CSRF_TOKEN, "csrf-teste");
         sessionAssistente.setAttribute(AuthController.ATTR_USUARIO_EMAIL, "consulta@ifpb.edu.br");
         sessionAssistente.setAttribute(AuthController.ATTR_USUARIO_PERFIL, "ASSISTENTE");
         reqAssistente.setSession(sessionAssistente);
+        reqAssistente.addHeader(AuthController.CSRF_HEADER_NAME, "csrf-teste");
         MockHttpServletResponse resAssistente = new MockHttpServletResponse();
         assertFalse(interceptor.preHandle(reqAssistente, resAssistente, new Object()));
         assertEquals(403, resAssistente.getStatus());
@@ -107,9 +110,12 @@ class ProjetoClaiApplicationTests {
         // Perfil PROFISSIONAL_CLAI registrando atendimento -> permitido
         MockHttpServletRequest reqProf = new MockHttpServletRequest("POST", "/atendimentos");
         MockHttpSession sessionProf = new MockHttpSession();
+        sessionProf.setAttribute(AuthController.ATTR_USUARIO_ID, 1L);
+        sessionProf.setAttribute(AuthController.ATTR_CSRF_TOKEN, "csrf-teste");
         sessionProf.setAttribute(AuthController.ATTR_USUARIO_EMAIL, "prof@ifpb.edu.br");
         sessionProf.setAttribute(AuthController.ATTR_USUARIO_PERFIL, "PROFISSIONAL_CLAI");
         reqProf.setSession(sessionProf);
+        reqProf.addHeader(AuthController.CSRF_HEADER_NAME, "csrf-teste");
         MockHttpServletResponse resProf = new MockHttpServletResponse();
         assertTrue(interceptor.preHandle(reqProf, resProf, new Object()));
     }

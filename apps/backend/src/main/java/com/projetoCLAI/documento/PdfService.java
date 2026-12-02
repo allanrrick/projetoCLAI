@@ -1,0 +1,118 @@
+package com.projetoCLAI.documento;
+
+import org.apache.pdfbox.pdmodel.*;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.springframework.stereotype.Service;
+import java.io.*;
+import java.util.List;
+
+@Service
+public class PdfService {
+    public record Campo(String nome, String texto) {}
+
+    public byte[] gerar(String titulo, List<Campo> campos) {
+        try (PDDocument pdf = new PDDocument();
+             InputStream fonte = getClass().getResourceAsStream("/fonts/DejaVuSans.ttf");
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            var font = PDType0Font.load(pdf, fonte);
+            var writer = new Writer(pdf, font, titulo);
+            writer.line("IFPB · Campus Cajazeiras", 12);
+            writer.line("Coordenação Local de Acessibilidade e Inclusão", 11);
+            writer.line(titulo, 16);
+            for (Campo campo : campos) {
+                writer.space();
+                writer.line(campo.nome(), 11);
+                writer.line(campo.texto() == null || campo.texto().isBlank() ? "Não informado" : campo.texto(), 10);
+            }
+            writer.close();
+            for (int i = 0; i < pdf.getNumberOfPages(); i++) {
+                try (var footer = new PDPageContentStream(pdf, pdf.getPage(i), PDPageContentStream.AppendMode.APPEND, true)) {
+                    footer.beginText(); footer.setFont(font, 9); footer.newLineAtOffset(44, 24);
+                    footer.showText("CLAI · Página " + (i + 1) + " de " + pdf.getNumberOfPages()); footer.endText();
+                }
+            }
+            pdf.getDocumentInformation().setTitle(titulo);
+            pdf.getDocumentInformation().setAuthor("CLAI · IFPB");
+            pdf.save(output);
+            return output.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException("Não foi possível gerar o PDF.", e);
+        }
+    }
+
+    public byte[] converterAnexo(org.springframework.core.io.Resource recurso, String nome) {
+        try (var input = recurso.getInputStream()) {
+            byte[] bytes = input.readAllBytes();
+            if (bytes.length >= 5 && new String(bytes, 0, 5, java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-")) return bytes;
+            try (var documento = new PDDocument(); var output = new ByteArrayOutputStream()) {
+                var imagem = org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject.createFromByteArray(documento, bytes, nome);
+                var page = new PDPage(PDRectangle.A4); documento.addPage(page);
+                float scale = Math.min((PDRectangle.A4.getWidth() - 64) / imagem.getWidth(),
+                        (PDRectangle.A4.getHeight() - 64) / imagem.getHeight());
+                float width = imagem.getWidth() * scale, height = imagem.getHeight() * scale;
+                try (var stream = new PDPageContentStream(documento, page)) {
+                    stream.drawImage(imagem, (PDRectangle.A4.getWidth() - width) / 2, (PDRectangle.A4.getHeight() - height) / 2, width, height);
+                }
+                documento.getDocumentInformation().setTitle(nome);
+                documento.save(output); return output.toByteArray();
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Não foi possível converter este anexo para PDF.", e);
+        }
+    }
+
+    private static class Writer implements AutoCloseable {
+        private final PDDocument pdf;
+        private final PDType0Font font;
+        private final String title;
+        private PDPageContentStream stream;
+        private float y;
+        Writer(PDDocument pdf, PDType0Font font, String title) throws IOException {
+            this.pdf = pdf; this.font = font; this.title = title; page();
+        }
+        private void page() throws IOException {
+            if (stream != null) stream.close();
+            var page = new PDPage(PDRectangle.A4); pdf.addPage(page);
+            stream = new PDPageContentStream(pdf, page); y = page.getMediaBox().getHeight() - 48;
+            if (pdf.getNumberOfPages() > 1) { draw(title, 10); y -= 10; }
+        }
+        void space() throws IOException { y -= 10; if (y < 65) page(); }
+        void line(String value, float size) throws IOException {
+            StringBuilder safe = new StringBuilder();
+            value.codePoints().forEach(cp -> {
+                if (cp == '\n') safe.append('\n');
+                else if (cp == '\t') safe.append("    ");
+                else if (!Character.isISOControl(cp)) {
+                    String character = new String(Character.toChars(cp));
+                    try { font.encode(character); safe.append(character); }
+                    catch (IOException | IllegalArgumentException e) { safe.append('?'); }
+                }
+            });
+            float max = PDRectangle.A4.getWidth() - 88;
+            for (String paragraph : safe.toString().split("\\R", -1)) {
+                StringBuilder row = new StringBuilder();
+                for (int cp : paragraph.codePoints().toArray()) {
+                    String next = new String(Character.toChars(cp));
+                    if (row.length() > 0 && font.getStringWidth(row.toString() + next) / 1000 * size > max) {
+                        // Prefere quebrar na última palavra; também suporta palavras maiores que a página.
+                        int boundary = row.lastIndexOf(" ");
+                        if (boundary > 0) {
+                            draw(row.substring(0, boundary), size);
+                            row = new StringBuilder(row.substring(boundary + 1));
+                        } else { draw(row.toString(), size); row.setLength(0); }
+                    }
+                    row.append(next);
+                }
+                draw(row.toString(), size);
+            }
+        }
+        private void draw(String row, float size) throws IOException {
+            if (y < 55) page();
+            stream.beginText(); stream.setFont(font, size); stream.newLineAtOffset(44, y);
+            stream.showText(row); stream.endText(); y -= size + 5;
+        }
+        @Override public void close() throws IOException { stream.close(); }
+    }
+}

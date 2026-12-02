@@ -7,7 +7,7 @@ import java.text.Normalizer;
 import java.util.Locale;
 
 @Entity
-@Table(name = "curso", schema = "public")
+@Table(name = "cursos", schema = "public")
 public class Curso {
 
     @Id

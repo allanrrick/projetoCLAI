@@ -58,6 +58,28 @@ export type HistoricoParams = {
   fim?: string
   ordem?: 'asc' | 'desc'
 }
+export type PaginaHistorico = {
+  content: Atendimento[]
+  number: number
+  size: number
+  totalElements: number
+  last: boolean
+}
+export type DocumentoAluno = {
+  id: string
+  tipo: 'relatorio' | 'pei' | 'pea' | 'plano' | 'anexo'
+  tipoPdf?: string
+  idPdf?: number
+  nome: string
+  data: string
+  url: string
+}
+export type PerfilAluno = {
+  aluno: Aluno
+  totalAtendimentos: number
+  totalDocumentos: number
+  documentos: DocumentoAluno[]
+}
 export type NovoAtendimento = Pick<
   Atendimento,
   'idAluno' | 'data' | 'hora' | 'observacoes'
@@ -83,6 +105,7 @@ export type RelatorioHabilidade = {
 export type RelatorioAcompanhamento = {
   id: number
   alunoId: number
+  documentos?: Documento[]
   periodoLetivo: string
   componenteCurricular: string
   docente: string
@@ -97,7 +120,7 @@ export type RelatorioAcompanhamento = {
   parecer: string
   dataRelatorio: string
 }
-export type NovoRelatorio = Omit<RelatorioAcompanhamento, 'id'>
+export type NovoRelatorio = Omit<RelatorioAcompanhamento, 'id' | 'documentos'>
 export type PeiAfinidade = {
   id?: number
   afinidade: string
