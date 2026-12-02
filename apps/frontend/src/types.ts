@@ -1,12 +1,12 @@
 export type Permission =
-  | 'alunos:consultar'
-  | 'alunos:cadastrar'
-  | 'alunos:editar'
-  | 'alunos:desativar'
-  | 'atendimentos:consultar'
-  | 'atendimentos:cadastrar'
-  | 'planos:consultar'
-  | 'planos:cadastrar'
+    | 'alunos:consultar'
+    | 'alunos:cadastrar'
+    | 'alunos:editar'
+    | 'alunos:desativar'
+    | 'atendimentos:consultar'
+    | 'atendimentos:cadastrar'
+    | 'planos:consultar'
+    | 'planos:cadastrar'
 export type PerfilAcesso = 'PROFISSIONAL_CLAI' | 'ASSISTENTE'
 export type Session = {
   nome: string
@@ -81,11 +81,19 @@ export type PerfilAluno = {
   documentos: DocumentoAluno[]
 }
 export type NovoAtendimento = Pick<
-  Atendimento,
-  'idAluno' | 'data' | 'hora' | 'observacoes'
+    Atendimento,
+    'idAluno' | 'data' | 'hora' | 'observacoes'
 > & {
   matricula: string
   documentos: File[]
+}
+export type AtualizarAtendimento = {
+  idAluno: number
+  data: string
+  hora: string
+  observacoes: string
+  documento?: File | null
+  removerDocumento?: boolean
 }
 export type GrupoAspecto = 'RELACIONAMENTO' | 'COGNITIVO' | 'SOCIOEMOCIONAL'
 export type NivelAprendizado = 'SATISFATORIO' | 'BOM' | 'OTIMO'
@@ -184,12 +192,12 @@ export type PlanoAcao = {
   criadoEm?: string
 }
 export type NovoPlanoAcao = Omit<
-  PlanoAcao,
-  | 'idPlano'
-  | 'alunoNome'
-  | 'alunoMatricula'
-  | 'alunoCurso'
-  | 'alunoEmail'
-  | 'autor'
-  | 'criadoEm'
+    PlanoAcao,
+    | 'idPlano'
+    | 'alunoNome'
+    | 'alunoMatricula'
+    | 'alunoCurso'
+    | 'alunoEmail'
+    | 'autor'
+    | 'criadoEm'
 >
