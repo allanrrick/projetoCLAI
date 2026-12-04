@@ -239,6 +239,31 @@ class PendenciasIntegrationTests {
         mvc.perform(get("/documentos/pea/{id}/pdf", pea.getId())) .andExpect(status().isUnauthorized());
     }
 
+    @Test void exportaRelatorioComSeteHabilidades() throws Exception {
+        RelatorioAcompanhamento completo = new RelatorioAcompanhamento();
+        completo.setAluno(aluno); completo.setPeriodoLetivo("2026.2"); completo.setComponenteCurricular("Português");
+        completo.setDocente("José"); completo.setDataRelatorio(java.time.LocalDate.of(2026, 12, 2));
+        List<RelatorioHabilidade> habilidades = new ArrayList<>();
+        for (int i = 1; i <= 7; i++) {
+            RelatorioHabilidade habilidade = new RelatorioHabilidade(); habilidade.setRelatorio(completo);
+            habilidade.setOrdem(i); habilidade.setHabilidadeDesenvolvida("HABILIDADE_MODELO_" + i);
+            habilidade.setNivelAprendizado(i % 3 == 0 ? "OTIMO" : i % 3 == 1 ? "SATISFATORIO" : "BOM");
+            habilidade.setObservacoes("OBSERVACAO_MODELO_" + i); habilidades.add(habilidade);
+        }
+        completo.setHabilidades(habilidades);
+        completo = relatorios.save(completo);
+        byte[] relatorioCompleto = exportPdf("relatorio", completo.getId());
+        try (var documento = Loader.loadPDF(relatorioCompleto)) {
+            String texto = new PDFTextStripper().getText(documento);
+            for (int i = 1; i <= 7; i++) {
+                assertTrue(texto.contains("HABILIDADE_MODELO_" + i));
+                assertTrue(texto.contains("OBSERVACAO_MODELO_" + i));
+            }
+            assertEquals(5, documento.getNumberOfPages());
+            salvarERenderizar("relatorio-sete", relatorioCompleto, documento);
+        }
+    }
+
     private void verificarModelo(String tipo, Long id, List<String> marcadores) throws Exception {
         byte[] bytes = exportPdf(tipo, id);
         try (var documento = Loader.loadPDF(bytes)) {
