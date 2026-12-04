@@ -112,6 +112,7 @@ async function request<T>(
     path: string,
     options: RequestInit = {},
     responseType: 'json' | 'blob' = 'json',
+    timeoutMs = 15000,
 ): Promise<T> {
   const headers = new Headers(options.headers)
   headers.set(
@@ -133,8 +134,8 @@ async function request<T>(
       credentials: 'include',
       headers,
       signal: options.signal
-          ? AbortSignal.any([options.signal, AbortSignal.timeout(15000)])
-          : AbortSignal.timeout(15000),
+          ? AbortSignal.any([options.signal, AbortSignal.timeout(timeoutMs)])
+          : AbortSignal.timeout(timeoutMs),
       redirect: 'error',
     })
   } catch (reason) {
@@ -541,11 +542,12 @@ export const api = {
       documentos,
     }
   },
-  async exportarPdf(tipo: string, id: number): Promise<Blob> {
+  async exportarPdf(tipo: string, id: number, signal?: AbortSignal): Promise<Blob> {
     return request<Blob>(
         `/documentos/${encodeURIComponent(tipo)}/${id}/pdf`,
-        {},
+        { signal },
         'blob',
+        95000,
     )
   },
 

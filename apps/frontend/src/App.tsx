@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
   BrowserRouter,
@@ -43,6 +43,8 @@ import { PeiPage } from './pages/PeiPage'
 import { PlanosAcaoPage } from './pages/PlanosAcaoPage'
 import { Relatorios } from './pages/Relatorios'
 import './App.css'
+
+const DocumentoPdf = lazy(() => import('./pages/DocumentoPdf.tsx'))
 
 function Logo() {
   return (
@@ -818,7 +820,12 @@ export default function App() {
           }}
       >
         <BrowserRouter>
-          <Layout />
+          <Suspense fallback={<Loading />}>
+            <Routes>
+              <Route path="/documentos/:tipo/:id/pdf" element={<DocumentoPdf />} />
+              <Route path="*" element={<Layout />} />
+            </Routes>
+          </Suspense>
         </BrowserRouter>
       </Auth.Provider>
   )
