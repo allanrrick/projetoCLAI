@@ -228,6 +228,12 @@ class PendenciasIntegrationTests {
         verificarModelo("pei", pei.getId(), List.of("PLANO EDUCACIONAL INDIVIDUALIZADO", "Ana Inclusão", "HISTORICO_UNICO_DA_ANA", "INTERESSE_UNICO_DA_ANA", "ADAPTACAO_UNICA_DA_ANA"));
         verificarModelo("pea", pea.getId(), List.of("PLANO DE ENSINO ADAPTADO", "Ana Inclusão", "PDF001", "OBJETIVO_INICIAL_DO_PEA", "CONTEUDO_UNICO_DO_PEA", "AVALIACAO_UNICA_DO_PEA"));
         verificarModelo("plano", plano.getIdPlano(), List.of("PLANO DE AÇÃO", "Ana Inclusão", "Responsável da Ana", "COMORBIDADE_UNICA", "NECESSIDADE_DO_PLANO", "INTERVENCAO_DO_PLANO"));
+        mvc.perform(get("/documentos/aluno/{id}", aluno.getIdAluno()).session(profissional()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAtendimentos").value(0))
+                .andExpect(jsonPath("$.totalDocumentos").value(5))
+                .andExpect(jsonPath("$.documentos[*].tipo", org.hamcrest.Matchers.hasItems("relatorio", "pei", "pea", "plano")))
+                .andExpect(jsonPath("$.documentos[?(@.id == 'pea-" + peaDeOutroAluno.getId() + "')]").isEmpty());
 
         String pdfPea = textoPdf(exportPdf("pea", pea.getId()));
         assertFalse(pdfPea.contains("DADO_DE_OUTRO_PEA"), "A exportação usa somente o PEA indicado pelo ID.");
@@ -315,6 +321,8 @@ class PendenciasIntegrationTests {
     private byte[] exportPdf(String tipo, Long id) throws Exception {
         return mvc.perform(get("/documentos/{tipo}/{id}/pdf", tipo, id).session(profissional()))
                 .andExpect(status().isOk()).andExpect(content().contentType("application/pdf"))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("inline;")))
+                .andExpect(header().string("Cache-Control", "no-store"))
                 .andReturn().getResponse().getContentAsByteArray();
     }
 

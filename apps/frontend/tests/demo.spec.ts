@@ -172,6 +172,7 @@ test('navegação e formulário funcionam em celular sem transbordar a página',
     ),
   ).toBeTruthy()
   await page.getByRole('button', { name: 'Abrir menu' }).click()
+  await page.getByRole('button', { name: 'Registros', exact: true }).click()
   await page
     .getByRole('link', { name: 'Novo atendimento', exact: true })
     .click()
@@ -221,6 +222,7 @@ test('preenche e registra relatório de acompanhamento individualizado', async (
     }),
   ).toBeVisible()
   await expect(page.locator('.timeline')).toContainText('Banco de Dados I')
+  await page.locator('.timeline > li').filter({ hasText: 'Banco de Dados I' }).getByRole('button', { name: 'Ver detalhes' }).click()
   await expect(page.locator('.timeline')).toContainText(
     'Excelente progresso no semestre.',
   )
@@ -264,6 +266,7 @@ test('valida campos obrigatórios e registra o PEI do estudante', async ({
         'Plano Educacional Individualizado (PEI) registrado com sucesso.',
     }),
   ).toBeVisible()
+  await page.locator('.timeline').getByRole('button', { name: 'Ver detalhes' }).click()
   await expect(page.locator('.timeline')).toContainText(
     'Intérprete de Libras e material visual.',
   )
@@ -367,6 +370,7 @@ test('acessa planos de ação pela lista de alunos, valida condicionais e separa
       .getByRole('status')
       .filter({ hasText: 'Plano de ação registrado com sucesso.' }),
   ).toBeVisible()
+  await page.locator('.timeline').getByRole('button', { name: 'Ver detalhes' }).click()
   await expect(page.locator('.timeline')).toContainText(
     'Dislexia com recomendação de tempo adicional.',
   )
