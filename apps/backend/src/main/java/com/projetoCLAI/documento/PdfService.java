@@ -152,6 +152,33 @@ public class PdfService {
         });
     }
 
+    public byte[] plano(PlanoAcao plano, Aluno aluno) {
+        return fill("plano.docx", "Plano de Ação da CLAI", template -> {
+            template.field(0, "Nome do(a) estudante:", aluno.getNome());
+            template.field(1, "Matrícula:", aluno.getMatricula());
+            template.field(2, "Curso:", aluno.getCurso());
+            template.field(7, "E-mail:", aluno.getEmail());
+            template.field(8, "Nome do responsável:", plano.getResponsavelNome());
+            template.field(9, "Grau de parentesco:", plano.getResponsavelParentesco());
+            template.field(10, "Telefone:", plano.getResponsavelContato());
+            template.yesNo(12, 0, plano.isPossuiComorbidades());
+            template.answer(12, 1, plano.isPossuiComorbidades() ? plano.getComorbidades() : "");
+            template.yesNo(12, 3, plano.isUsoMedicacaoContinua());
+            template.answer(12, 4, plano.isUsoMedicacaoContinua() ? plano.getMedicacaoContinua() : "");
+            template.yesNo(12, 6, !value(plano.getServicosApoio()).isBlank());
+            template.answer(12, 7, plano.getServicosApoio());
+            template.yesNo(12, 9, !value(plano.getDocumentosComprobatorios()).isBlank());
+            template.answer(12, 10, plano.getDocumentosComprobatorios());
+            template.answer(13, 10, plano.getNecessidadesEspecificas());
+            template.answer(14, 2, plano.getPercursoEducacional());
+            template.answer(15, 2, plano.getPrincipaisDemandas());
+            template.answer(16, 2, plano.getPropostasIntervencao());
+            template.bodyField("Assinatura do(a) coordenador(a) da CLAI:", plano.getAssinaturaCoordenador());
+            if (plano.getDataDocumento() != null) template.bodyField("Data:", DATE.format(plano.getDataDocumento()));
+            // Identificação sem dados persistidos (ingresso, nascimento, telefone do aluno etc.) permanece vazia.
+        });
+    }
+
     private byte[] fill(String filename, String title, Consumer<DocxTemplate> fill) {
         DocxTemplate template = DocxTemplate.open(filename);
         fill.accept(template);

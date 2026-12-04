@@ -98,7 +98,7 @@ public class DocumentosService {
             }
             case "plano" -> {
                 var item = planos.findById(id).orElseThrow(DocumentosService::ausente);
-                documento = item; aluno = item.getAluno(); titulo = "Plano de ação da CLAI";
+                return pdf.plano(item, item.getAluno());
             }
             case "atendimento" -> {
                 var item = atendimentos.findById(id).orElseThrow(DocumentosService::ausente);
