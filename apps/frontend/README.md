@@ -127,4 +127,19 @@ npm run format:check
 npm run test:e2e
 ```
 
-Os testes de integração do histórico no backend usam o perfil `test` com H2 em memória, isolado do banco PostgreSQL. Em `apps/backend`, execute `.\mvnw.cmd verify` com JDK 21 para validar o backend.
+Os testes de demonstração usam a porta 5175 e os testes com respostas simuladas usam 5174. Ambos iniciam seus próprios servidores; a aplicação normal da porta 5173 permanece disponível. A execução padrão usa um worker para evitar disputa de recursos durante carregamentos e conversões de PDF.
+
+Os testes de integração do backend usam H2 em memória com Flyway ativo. Para repetir a suíte em PostgreSQL 17, use `-Ppostgres-tests` e as variáveis descritas no [README principal](../../README.md). Desenvolvimento e produção continuam usando PostgreSQL.
+
+### Fluxo com backend e PostgreSQL reais
+
+Crie um banco fictício separado, como `clai_e2e`, na instância PostgreSQL de testes da porta 55432. Inicie uma segunda instância do backend na porta 8081 com o perfil `dev`, `DB_HOST=127.0.0.1`, `DB_PORT=55432`, `DB_NAME=clai_e2e` e as credenciais dessa instância local. Use `--spring.flyway.locations=classpath:db/migration` para aplicar somente as migrações comuns, sem usuários de demonstração. Mantenha `ddl-auto=validate` e o Flyway ativo. Configure também `LIBREOFFICE_PATH` quando o conversor não estiver no PATH.
+
+Em outro terminal PowerShell, na pasta `apps/frontend`:
+
+```powershell
+$env:CLAI_E2E_API_TARGET = 'http://127.0.0.1:8081'
+npm run test:e2e:real
+```
+
+Esse teste não simula a API. Cria contas e alunos fictícios com identificadores únicos, registra atendimento e anexo, cria/edita/exclui os quatro documentos, verifica histórico e isolamento entre alunos, renderiza e baixa os PDFs, gera arquivos de impressão e testa layout móvel, edição de matrícula com PEI/PEA, desativação, reativação e logout. Não use o banco compartilhado da equipe. A configuração aceita somente um backend local na porta 8081; os arquivos gerados ficam em `test-results`, fora do Git.
