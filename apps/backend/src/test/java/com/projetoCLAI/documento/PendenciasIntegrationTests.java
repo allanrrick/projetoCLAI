@@ -264,6 +264,27 @@ class PendenciasIntegrationTests {
         }
     }
 
+    @Test void docxExpandeTextoNaCelulaSemReduzirAFonte() throws Exception {
+        Pea pea = new Pea();
+        pea.setAluno(aluno); pea.setDisciplina("Português"); pea.setPeriodoLetivo("2026.2"); pea.setDocente("Docente de teste");
+        pea.setObjetivos("Linha de teste para verificar a expansão da célula.\n".repeat(100) + "FINAL_DOCX_LONGO");
+        pea.setConteudos("Conteúdos"); pea.setEstrategiasEnsino("Estratégias"); pea.setAvaliacaoAdaptada("Avaliação");
+        pea = peas.save(pea);
+        try (var documento = Loader.loadPDF(exportPdf("pea", pea.getId()))) {
+            assertTrue(documento.getNumberOfPages() > 2, "O texto extenso acrescenta páginas, sem encolher o formulário.");
+            List<Float> sizes = new ArrayList<>();
+            var stripper = new PDFTextStripper() {
+                @Override protected void writeString(String text, List<org.apache.pdfbox.text.TextPosition> positions) throws java.io.IOException {
+                    if (text.contains("Linha de teste")) positions.forEach(position -> sizes.add(position.getFontSizeInPt()));
+                    super.writeString(text, positions);
+                }
+            };
+            assertTrue(stripper.getText(documento).contains("FINAL_DOCX_LONGO"), "Todo o conteúdo deve permanecer no PDF.");
+            assertFalse(sizes.isEmpty());
+            assertTrue(sizes.stream().allMatch(size -> size >= 10f), "A fonte original permanece legível.");
+        }
+    }
+
     private void verificarModelo(String tipo, Long id, List<String> marcadores) throws Exception {
         byte[] bytes = exportPdf(tipo, id);
         try (var documento = Loader.loadPDF(bytes)) {
