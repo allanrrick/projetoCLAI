@@ -70,7 +70,7 @@ O Vite encaminha `/api` para `http://localhost:8080`. Para outro endereço de ba
 
 Não há perfil padrão. Selecione **dev** ou **prd** explicitamente. Flyway aplica as migrações versionadas e o Hibernate apenas valida o schema (`ddl-auto=validate`). A sessão de persistência não permanece aberta durante a resposta HTTP (`open-in-view=false`). SQL de diagnóstico é exibido apenas em dev; SSL é exigido na URL de prd.
 
-As migrações V1–V6 já publicadas foram preservadas. V7 converte datas/horas para `DATE`/`TIME`, uniformiza nomes de tabelas no plural, cria o índice para paginação, o campo de busca e a tabela de anexos. Datas inválidas preexistentes devem ser corrigidas antes da atualização; a migração falha sem apagar registros. Não edite migrações já aplicadas nem use `flyway repair` para esconder diferenças.
+As migrações V1–V7 já publicadas foram preservadas. V7 converte datas/horas para `DATE`/`TIME`, uniformiza nomes de tabelas no plural, cria o índice para paginação, o campo de busca e a tabela de anexos. V8 permite editar a matrícula mantendo os vínculos do PEI, PEA e afinidades, sem recriar documentos ou alterar seus identificadores. Datas inválidas preexistentes devem ser corrigidas antes da atualização; a migração falha sem apagar registros. Não edite migrações já aplicadas nem use `flyway repair` para esconder diferenças. O script [verificar-atualizacao-postgres.sql](scripts/verificar-atualizacao-postgres.sql) oferece um diagnóstico somente de leitura para bancos com histórico do Flyway. Bancos antigos sem esse histórico precisam de uma avaliação específica; o projeto não habilita baseline automático.
 
 Para produção, copie `apps/backend/.env.example` para um arquivo privado ou configure as mesmas variáveis no serviço de hospedagem. O exemplo contém as variáveis de **produção**, sem segredos reais. O `.env` não é versionado. No shell Bash, carregue apenas o arquivo criado e conferido por você:
 
@@ -117,13 +117,30 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Testes de backend usam H2 e não alteram o banco local. Para validar também migrações novas e a atualização de V6 com dados preservados, suba o PostgreSQL 17 local e execute:
+O comando de backend padrão mantém H2 em memória, agora com Flyway ativo e Hibernate em `validate`. A versão H2 2.5.252 corrige a falha de `CHECK` entre conexões presente em 2.4.240. H2 continua restrito ao escopo de testes; desenvolvimento e produção usam PostgreSQL.
 
-```bash
-CLAI_TEST_POSTGRES_URL=jdbc:postgresql://localhost:5433/claiDB ./apps/backend/mvnw -f apps/backend/pom.xml test
+Para executar a mesma suíte de integração no PostgreSQL 17, use uma instância local descartável, separada do banco da equipe. As três variáveis abaixo são obrigatórias. No PowerShell:
+
+```powershell
+$qaCredencial = Get-Credential -UserName clai_test -Message 'Credenciais do PostgreSQL isolado'
+$env:CLAI_TEST_POSTGRES_URL = 'jdbc:postgresql://127.0.0.1:55432/postgres'
+$env:CLAI_TEST_POSTGRES_USER = $qaCredencial.UserName
+$env:CLAI_TEST_POSTGRES_PASSWORD = $qaCredencial.GetNetworkCredential().Password
+cd apps/backend
+.\mvnw.cmd -Ppostgres-tests test
 ```
 
-Esse teste cria e remove bancos temporários próprios. A conexão precisa de permissão para criar bancos; as variáveis opcionais `CLAI_TEST_POSTGRES_USER` e `CLAI_TEST_POSTGRES_PASSWORD` alteram as credenciais locais. H2 não substitui essa conferência. Detalhes do frontend estão em [apps/frontend/README.md](apps/frontend/README.md) e o fluxo de contribuição em [CONTRIBUTING.md](CONTRIBUTING.md).
+Se Docker já estiver disponível, o arquivo `apps/backend/compose.test.yaml` cria somente o PostgreSQL de testes, sem reutilizar volumes do ambiente normal. Na raiz do repositório, após configurar as variáveis:
+
+```powershell
+docker compose -f apps/backend/compose.test.yaml -p clai-tests up -d --wait
+# Execute os testes; ao terminar:
+docker compose -f apps/backend/compose.test.yaml -p clai-tests down
+```
+
+O cluster desse compose é descartável e contém apenas dados fictícios. O perfil `postgres-tests` cria bancos `clai_test_<identificador>`, aplica as migrações reais, valida o schema com Hibernate e remove somente seus próprios bancos ao encerrar. A conexão administrativa deve apontar para `/postgres` em loopback e ter permissão `CREATEDB`; URLs remotas e o banco normal `claiDB` são recusados. O perfil executa os testes de cadastro, permissões, histórico, anexos e PDFs no PostgreSQL, além de validar banco vazio, atualização de V6 e V7, restrições, checksums, reaplicação e rollback sem perda de dados. Nenhuma credencial ou executável é versionado.
+
+Os quatro modelos PDF precisam de LibreOffice, conforme a configuração de `LIBREOFFICE_PATH` acima. Sem ele, os testes de conversão falham; não são ignorados para produzir um resultado positivo. Detalhes do frontend estão em [apps/frontend/README.md](apps/frontend/README.md) e o fluxo de contribuição em [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Equipe
 
