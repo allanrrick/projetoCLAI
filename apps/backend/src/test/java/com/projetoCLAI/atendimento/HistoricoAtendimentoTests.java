@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class HistoricoAtendimentoTests {
+class HistoricoAtendimentoTests extends com.projetoCLAI.support.BancoIntegrationTests {
 
 	@Autowired
 	private MockMvc mockMvc;

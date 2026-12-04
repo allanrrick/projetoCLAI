@@ -33,12 +33,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:pendencias;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
         "clai.allowed-origins=http://localhost:5175"
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class PendenciasIntegrationTests {
+class PendenciasIntegrationTests extends com.projetoCLAI.support.BancoIntegrationTests {
     static final Path uploads = temporaryDirectory();
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) {
         registry.add("clai.upload-dir", uploads::toString);
