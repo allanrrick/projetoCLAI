@@ -48,6 +48,8 @@ docker compose cp ./backup-uploads/. backend:/app/uploads/
 
 Instale Java 21, Node 22.12+ e PostgreSQL 17 (ou suba apenas o banco com o compose).
 
+A exportação dos quatro modelos de documentos usa os DOCX originais e requer LibreOffice Writer. O Dockerfile já inclui o conversor. Na execução nativa, `LIBREOFFICE_PATH` pode apontar para um executável local, apenas no terminal que inicia o backend. No Windows, use `soffice.com`. Não é necessário alterar o PATH global. Veja [os modelos e a conversão](apps/backend/src/main/resources/docx-templates/README.md).
+
 ```bash
 cd apps/backend
 docker compose up -d postgres
