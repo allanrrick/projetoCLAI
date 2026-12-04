@@ -6,9 +6,26 @@ import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import org.springframework.stereotype.Service;
 import java.io.*;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Locale;
+import java.util.function.Consumer;
+import java.time.format.DateTimeFormatter;
+import com.projetoCLAI.aluno.Aluno;
+import com.projetoCLAI.pea.Pea;
+import com.projetoCLAI.pei.Pei;
+import com.projetoCLAI.planoacao.PlanoAcao;
+import com.projetoCLAI.relatorio.RelatorioAcompanhamento;
+import com.projetoCLAI.relatorio.RelatorioAspecto;
+import com.projetoCLAI.relatorio.RelatorioHabilidade;
 
 @Service
 public class PdfService {
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private final DocxPdfConverter converter;
+
+    public PdfService(DocxPdfConverter converter) { this.converter = converter; }
+
     public record Campo(String nome, String texto) {}
 
     public byte[] gerar(String titulo, List<Campo> campos) {
@@ -62,6 +79,32 @@ public class PdfService {
                     "Não foi possível converter este anexo para PDF.", e);
         }
     }
+
+    private byte[] fill(String filename, String title, Consumer<DocxTemplate> fill) {
+        DocxTemplate template = DocxTemplate.open(filename);
+        fill.accept(template);
+        return converter.convert(template.bytes(), title);
+    }
+
+    private void aspects(DocxTemplate template, int row, String group, List<RelatorioAspecto> aspects) {
+        if (aspects == null) return;
+        List<String> other = new ArrayList<>();
+        for (var aspect : aspects) {
+            if (!group.equalsIgnoreCase(value(aspect.getGrupo()))) continue;
+            String option = value(aspect.getOpcao());
+            if (option.isBlank()) continue;
+            String description = value(aspect.getDescricaoOutros());
+            if (option.equalsIgnoreCase("outros")) {
+                if (!description.isBlank()) other.add(description);
+                continue;
+            }
+            if (!template.option(row, option))
+                other.add(description.isBlank() ? option : option + ": " + description);
+        }
+        template.other(row, other);
+    }
+
+    private static String value(String text) { return text == null ? "" : text.strip(); }
 
     private static class Writer implements AutoCloseable {
         private final PDDocument pdf;
