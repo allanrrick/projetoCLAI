@@ -1638,6 +1638,7 @@ test('anexa documentos ao relatório, mantém após recarregar e exporta PDF', a
     }),
   )
   await page.goto('/relatorios?aluno=1')
+  await page.getByRole('button', { name: 'Ver detalhes' }).click()
   const anexos = page.getByRole('region', {
     name: 'Documentos para assinatura do relatório 10',
   })
@@ -1651,6 +1652,7 @@ test('anexa documentos ao relatório, mantém após recarregar e exporta PDF', a
     anexos.getByRole('link', { name: 'Assinatura.pdf' }),
   ).toBeVisible()
   await page.reload()
+  await page.getByRole('button', { name: 'Ver detalhes' }).click()
   await expect(
     anexos.getByRole('link', { name: 'Assinatura.pdf' }),
   ).toHaveAttribute(
