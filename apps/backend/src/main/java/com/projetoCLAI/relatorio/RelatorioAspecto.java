@@ -23,7 +23,7 @@ public class RelatorioAspecto {
     @Column(nullable = false, length = 100)
     private String opcao;
 
-    @Column(name = "descricao_outros")
+    @Column(name = "descricao_outros", columnDefinition = "TEXT")
     private String descricaoOutros;
 
     public Long getId() {

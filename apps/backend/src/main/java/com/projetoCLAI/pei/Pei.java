@@ -25,10 +25,10 @@ public class Pei {
     @Column(name = "periodo_letivo", length = 50)
     private String periodoLetivo;
 
-    @Column(name = "historico")
+    @Column(name = "historico", columnDefinition = "TEXT")
     private String historico;;
 
-    @Column(name = "necessidades_especificas")
+    @Column(name = "necessidades_especificas", columnDefinition = "TEXT")
     private String necessidadesEspecificas;
 
     @OneToMany(mappedBy = "pei",
@@ -36,10 +36,10 @@ public class Pei {
             orphanRemoval = true)
     private List<Afinidades> afinidades = new ArrayList<>();
 
-    @Column(name = "dificuldades")
+    @Column(name = "dificuldades", columnDefinition = "TEXT")
     private String dificuldades;
 
-    @Column(name = "propostas_adaptacao")
+    @Column(name = "propostas_adaptacao", columnDefinition = "TEXT")
     private String propostasAdaptacao;
 
     @Column(name = "data_criacao", updatable = false)

@@ -32,22 +32,22 @@ public class RelatorioAcompanhamento {
     @Column(length = 150)
     private String docente;
 
-    @Column(name = "comentario_relacionamento")
+    @Column(name = "comentario_relacionamento", columnDefinition = "TEXT")
     private String comentarioRelacionamento;
 
-    @Column(name = "comentario_cognitivo")
+    @Column(name = "comentario_cognitivo", columnDefinition = "TEXT")
     private String comentarioCognitivo;
 
-    @Column(name = "comentario_socioemocional")
+    @Column(name = "comentario_socioemocional", columnDefinition = "TEXT")
     private String comentarioSocioemocional;
 
-    @Column(name = "avancos_gerais")
+    @Column(name = "avancos_gerais", columnDefinition = "TEXT")
     private String avancosGerais;
 
-    @Column(name = "relato_dificuldades")
+    @Column(name = "relato_dificuldades", columnDefinition = "TEXT")
     private String relatoDificuldades;
 
-    @Column(name = "fatores_externos")
+    @Column(name = "fatores_externos", columnDefinition = "TEXT")
     private String fatoresExternos;
 
     @Column(columnDefinition = "TEXT")
