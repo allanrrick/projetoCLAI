@@ -77,8 +77,13 @@ class PendenciasIntegrationTests {
         var response = mvc.perform(post("/relatorios").session(profissional()).header(AuthController.CSRF_HEADER_NAME, "csrf-pendencias")
                 .contentType("application/json").content("""
                 {"alunoId":%d,"periodoLetivo":"2026.2","componenteCurricular":"Português","docente":"José",
+                 "comentarioRelacionamento":"COMENTARIO_RELACIONAMENTO","comentarioCognitivo":"COMENTARIO_COGNITIVO",
+                 "comentarioSocioemocional":"COMENTARIO_SOCIOEMOCIONAL","avancosGerais":"AVANCOS_GERAIS",
+                 "relatoDificuldades":"DIFICULDADES_RELATADAS","fatoresExternos":"FATORES_EXTERNOS",
                  "parecer":"Evolução na comunicação e inclusão.","dataRelatorio":"2026-12-02",
-                 "aspectos":[{"grupo":"RELACIONAMENTO","opcao":"Interage com os colegas"}],
+                 "aspectos":[{"grupo":"RELACIONAMENTO","opcao":"Interage com os colegas"},
+                 {"grupo":"COGNITIVO","opcao":"Compreende os conceitos trabalhados"},
+                 {"grupo":"SOCIOEMOCIONAL","opcao":"Demonstra motivação e interesse"}],
                  "habilidades":[{"ordem":1,"habilidadeDesenvolvida":"Leitura","nivelAprendizado":"BOM"}]}
                 """.formatted(aluno.getIdAluno())))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
