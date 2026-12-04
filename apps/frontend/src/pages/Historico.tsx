@@ -16,6 +16,7 @@ import { formatDate, initials, safeDocumentUrl } from '../lib/format'
 import { useResource } from '../hooks/useResource'
 import { useHistoricoPaginado } from '../hooks/useHistoricoPaginado'
 import { PdfButton } from '../components/PdfButton'
+import { DocumentosHistorico } from '../components/DocumentosHistorico'
 import { useAuth } from '../context'
 import { Empty, Loading, Notice, PageTitle } from '../components/common'
 import type { Aluno, Atendimento } from '../types'
@@ -23,6 +24,7 @@ import type { Aluno, Atendimento } from '../types'
 export function Historico() {
   const [params, setParams] = useSearchParams()
   const { can } = useAuth()
+  const [documentosRevision, setDocumentosRevision] = useState(0)
   const { data: alunos, loading, error, retry } = useResource(api.alunos)
   const aluno = alunos?.find(
       (item) => item.idAluno === Number(params.get('aluno')),
@@ -31,8 +33,8 @@ export function Historico() {
       <>
         <PageTitle
             eyebrow="ACOMPANHAMENTO"
-            title="Histórico de atendimentos"
-            description="Um registro de cada encontro. Uma visão de toda a trajetória."
+            title="Histórico do aluno"
+            description="Consulte os atendimentos e documentos registrados para o estudante."
             action={
                 can('atendimentos:cadastrar') && (
                     <Link
@@ -77,7 +79,14 @@ export function Historico() {
                 </select>
               </section>
               {aluno ? (
-                  <StudentHistory key={aluno.idAluno} aluno={aluno} />
+                <>
+                  <DocumentosHistorico key={`documentos-${aluno.idAluno}-${documentosRevision}`} aluno={aluno} />
+                  <StudentHistory
+                    key={aluno.idAluno}
+                    aluno={aluno}
+                    onDocumentsChange={() => setDocumentosRevision((current) => current + 1)}
+                  />
+                </>
               ) : (
                   <section className="panel">
                     <Empty
@@ -97,7 +106,10 @@ export function Historico() {
   )
 }
 
-function StudentHistory({ aluno }: { aluno: Aluno }) {
+function StudentHistory({ aluno, onDocumentsChange }: {
+  aluno: Aluno
+  onDocumentsChange: () => void
+}) {
   const { can } = useAuth()
   const location = useLocation()
   const [sort, setSort] = useState<'asc' | 'desc'>('desc')
@@ -209,6 +221,7 @@ function StudentHistory({ aluno }: { aluno: Aluno }) {
       })
       setEditing(null)
       setSuccess('Atendimento atualizado com sucesso.')
+      onDocumentsChange()
       retry()
     } catch (reason) {
       setActionError(
@@ -234,6 +247,7 @@ function StudentHistory({ aluno }: { aluno: Aluno }) {
     try {
       await api.excluirAtendimento(item.idAtendimento)
       setSuccess('Atendimento excluído com sucesso.')
+      onDocumentsChange()
       retry()
     } catch (reason) {
       setActionError(
