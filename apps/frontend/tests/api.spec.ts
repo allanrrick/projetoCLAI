@@ -1604,7 +1604,7 @@ test('abre perfil com indicadores, documentos e atalhos vinculados ao aluno', as
   ).toBe(true)
 })
 
-test('anexa documentos ao relatório, mantém após recarregar e exporta PDF', async ({
+test('anexa documentos ao relatório, mantém após recarregar e abre PDF em nova aba', async ({
   page,
 }) => {
   await session(page)
@@ -1659,7 +1659,13 @@ test('anexa documentos ao relatório, mantém após recarregar e exporta PDF', a
     'href',
     'http://127.0.0.1:5174/api/relatorios/10/documentos/1',
   )
-  const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Exportar PDF' }).click()
-  expect((await download).suggestedFilename()).toBe('clai-relatorio-10.pdf')
+  const popup = page.waitForEvent('popup')
+  const pdfNavigation = page.context().waitForEvent('request', (request) =>
+    request.isNavigationRequest() && request.url().startsWith('blob:'),
+  )
+  await page.getByRole('button', { name: 'Abrir em PDF' }).click()
+  const pdfTab = await popup
+  // Chromium headless downloads PDFs instead of committing the viewer URL.
+  expect((await pdfNavigation).frame().page()).toBe(pdfTab)
+  await pdfTab.close()
 })
