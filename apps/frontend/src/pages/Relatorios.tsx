@@ -1,6 +1,6 @@
 import { RelatorioAnexos } from '../components/RelatorioAnexos'
 import { PdfButton } from '../components/PdfButton'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   ChevronDown,
@@ -123,60 +123,7 @@ export function Relatorios() {
 
   const editarParamId = Number(params.get('editar'))
 
-  useEffect(() => {
-    let active = true
-    api
-        .relatorios()
-        .then((items) => {
-          if (!active) return
-          setRelatorios(items)
-          setRelatoriosError('')
-          if (editarParamId) {
-            const alvo = items.find((r) => r.id === editarParamId)
-            if (alvo) startEdit(alvo)
-          }
-        })
-        .catch((reason: unknown) => {
-          if (active)
-            setRelatoriosError(
-                reason instanceof Error
-                    ? reason.message
-                    : 'Não foi possível carregar os relatórios.',
-            )
-        })
-        .finally(() => {
-          if (active) setLoadedRevision(revision)
-        })
-    return () => {
-      active = false
-    }
-  }, [revision])
-
-  function resetForm(keepAlunoId?: string) {
-    setEditingRelatorio(null)
-    if (keepAlunoId !== undefined) setAlunoId(keepAlunoId)
-    setPeriodoLetivo('')
-    setDataRelatorio(localDate())
-    setComponenteCurricular('')
-    setDocente('')
-    setComentarioRelacionamento('')
-    setComentarioCognitivo('')
-    setComentarioSocioemocional('')
-    setAvancosGerais('')
-    setRelatoDificuldades('')
-    setFatoresExternos('')
-    setParecer('')
-    setAspectosSelecionados([])
-    setHabilidades([
-      {
-        habilidadeDesenvolvida: '',
-        nivelAprendizado: 'BOM',
-        observacoes: '',
-      },
-    ])
-  }
-
-  function startEdit(item: RelatorioAcompanhamento) {
+  const startEdit = useCallback((item: RelatorioAcompanhamento) => {
     setEditingRelatorio(item)
     setAlunoId(String(item.alunoId))
     setPeriodoLetivo(item.periodoLetivo)
@@ -215,7 +162,61 @@ export function Relatorios() {
     setError('')
     setSuccess('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    api
+        .relatorios()
+        .then((items) => {
+          if (!active) return
+          setRelatorios(items)
+          setRelatoriosError('')
+          if (editarParamId) {
+            const alvo = items.find((r) => r.id === editarParamId)
+            if (alvo) startEdit(alvo)
+          }
+        })
+        .catch((reason: unknown) => {
+          if (active)
+            setRelatoriosError(
+                reason instanceof Error
+                    ? reason.message
+                    : 'Não foi possível carregar os relatórios.',
+            )
+        })
+        .finally(() => {
+          if (active) setLoadedRevision(revision)
+        })
+    return () => {
+      active = false
+    }
+  }, [revision, editarParamId, startEdit])
+
+  function resetForm(keepAlunoId?: string) {
+    setEditingRelatorio(null)
+    if (keepAlunoId !== undefined) setAlunoId(keepAlunoId)
+    setPeriodoLetivo('')
+    setDataRelatorio(localDate())
+    setComponenteCurricular('')
+    setDocente('')
+    setComentarioRelacionamento('')
+    setComentarioCognitivo('')
+    setComentarioSocioemocional('')
+    setAvancosGerais('')
+    setRelatoDificuldades('')
+    setFatoresExternos('')
+    setParecer('')
+    setAspectosSelecionados([])
+    setHabilidades([
+      {
+        habilidadeDesenvolvida: '',
+        nivelAprendizado: 'BOM',
+        observacoes: '',
+      },
+    ])
   }
+
 
   function cancelEdit() {
     resetForm()

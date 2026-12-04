@@ -1,5 +1,5 @@
 import { PdfButton } from '../components/PdfButton'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   ChevronDown,
@@ -49,6 +49,21 @@ export function PeaPage() {
   const matriculaAtiva = matriculaSelecionada || alunos?.[0]?.matricula || ''
   const editarParamId = Number(params.get('editar'))
 
+  const startEdit = useCallback((item: Pea) => {
+    setEditingPea(item)
+    setMatriculaSelecionada(item.alunoMatricula || matriculaAtiva)
+    setPeriodoLetivo(item.periodoLetivo)
+    setDisciplina(item.disciplina)
+    setDocente(item.docente)
+    setObjetivos(item.objetivos)
+    setConteudos(item.conteudos)
+    setEstrategiasEnsino(item.estrategiasEnsino)
+    setAvaliacaoAdaptada(item.avaliacaoAdaptada)
+    setError('')
+    setSuccess('')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [matriculaAtiva])
+
   useEffect(() => {
     if (!matriculaAtiva) return
     let active = true
@@ -71,7 +86,7 @@ export function PeaPage() {
     return () => {
       active = false
     }
-  }, [matriculaAtiva, filtroDisciplina, reloadCount])
+  }, [matriculaAtiva, filtroDisciplina, reloadCount, editarParamId, startEdit])
 
   function resetForm() {
     setEditingPea(null)
@@ -84,20 +99,6 @@ export function PeaPage() {
     setAvaliacaoAdaptada('')
   }
 
-  function startEdit(item: Pea) {
-    setEditingPea(item)
-    setMatriculaSelecionada(item.alunoMatricula || matriculaAtiva)
-    setPeriodoLetivo(item.periodoLetivo)
-    setDisciplina(item.disciplina)
-    setDocente(item.docente)
-    setObjetivos(item.objetivos)
-    setConteudos(item.conteudos)
-    setEstrategiasEnsino(item.estrategiasEnsino)
-    setAvaliacaoAdaptada(item.avaliacaoAdaptada)
-    setError('')
-    setSuccess('')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
 
   function cancelEdit() {
     resetForm()

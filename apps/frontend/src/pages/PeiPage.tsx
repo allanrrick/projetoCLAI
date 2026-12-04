@@ -1,5 +1,5 @@
 import { PdfButton } from '../components/PdfButton'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   BookOpenCheck,
@@ -47,6 +47,24 @@ export function PeiPage() {
   const matriculaAtiva = matriculaSelecionada || alunos?.[0]?.matricula || ''
   const editarParamId = Number(params.get('editar'))
 
+  const startEdit = useCallback((item: Pei) => {
+    setEditingPei(item)
+    setMatriculaSelecionada(item.alunoMatricula || matriculaAtiva)
+    setPeriodoLetivo(item.periodoLetivo)
+    setHistorico(item.historico)
+    setNecessidades(item.necessidadesEspecificas)
+    setAfinidades(
+        item.afinidades?.length
+            ? item.afinidades.map((a) => a.afinidade)
+            : [''],
+    )
+    setDificuldades(item.dificuldades)
+    setPropostas(item.propostasAdaptacao)
+    setError('')
+    setSuccess('')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [matriculaAtiva])
+
   useEffect(() => {
     if (!matriculaAtiva) return
     let active = true
@@ -69,7 +87,7 @@ export function PeiPage() {
     return () => {
       active = false
     }
-  }, [matriculaAtiva, reloadCount])
+  }, [matriculaAtiva, reloadCount, editarParamId, startEdit])
 
   function resetForm() {
     setEditingPei(null)
@@ -81,23 +99,6 @@ export function PeiPage() {
     setPropostas('')
   }
 
-  function startEdit(item: Pei) {
-    setEditingPei(item)
-    setMatriculaSelecionada(item.alunoMatricula || matriculaAtiva)
-    setPeriodoLetivo(item.periodoLetivo)
-    setHistorico(item.historico)
-    setNecessidades(item.necessidadesEspecificas)
-    setAfinidades(
-        item.afinidades?.length
-            ? item.afinidades.map((a) => a.afinidade)
-            : [''],
-    )
-    setDificuldades(item.dificuldades)
-    setPropostas(item.propostasAdaptacao)
-    setError('')
-    setSuccess('')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
 
   function cancelEdit() {
     resetForm()

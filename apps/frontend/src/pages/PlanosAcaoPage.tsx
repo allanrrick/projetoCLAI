@@ -1,5 +1,5 @@
 import { PdfButton } from '../components/PdfButton'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   ChevronDown,
@@ -66,6 +66,28 @@ export function PlanosAcaoPage() {
   const [success, setSuccess] = useState('')
   const [pending, setPending] = useState(false)
 
+  const startEdit = useCallback((plano: PlanoAcao) => {
+    setEditingPlano(plano)
+    setResponsavelNome(plano.responsavelNome || '')
+    setResponsavelParentesco(plano.responsavelParentesco || '')
+    setResponsavelContato(plano.responsavelContato || '')
+    setPossuiComorbidades(plano.possuiComorbidades)
+    setComorbidades(plano.comorbidades || '')
+    setUsoMedicacaoContinua(plano.usoMedicacaoContinua)
+    setMedicacaoContinua(plano.medicacaoContinua || '')
+    setServicosApoio(plano.servicosApoio || '')
+    setDocumentosComprobatorios(plano.documentosComprobatorios || '')
+    setNecessidadesEspecificas(plano.necessidadesEspecificas)
+    setPercursoEducacional(plano.percursoEducacional)
+    setPrincipaisDemandas(plano.principaisDemandas)
+    setPropostasIntervencao(plano.propostasIntervencao)
+    setAssinaturaCoordenador(plano.assinaturaCoordenador)
+    setDataDocumento(plano.dataDocumento)
+    setError('')
+    setSuccess('')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
   useEffect(() => {
     if (!idAlunoAtivo) return
     const controller = new AbortController()
@@ -97,7 +119,7 @@ export function PlanosAcaoPage() {
       active = false
       controller.abort()
     }
-  }, [idAlunoAtivo, reloadCount])
+  }, [idAlunoAtivo, reloadCount, editarParamId, startEdit])
 
   function resetForm() {
     setEditingPlano(null)
@@ -118,27 +140,6 @@ export function PlanosAcaoPage() {
     setDataDocumento(localDate())
   }
 
-  function startEdit(plano: PlanoAcao) {
-    setEditingPlano(plano)
-    setResponsavelNome(plano.responsavelNome || '')
-    setResponsavelParentesco(plano.responsavelParentesco || '')
-    setResponsavelContato(plano.responsavelContato || '')
-    setPossuiComorbidades(plano.possuiComorbidades)
-    setComorbidades(plano.comorbidades || '')
-    setUsoMedicacaoContinua(plano.usoMedicacaoContinua)
-    setMedicacaoContinua(plano.medicacaoContinua || '')
-    setServicosApoio(plano.servicosApoio || '')
-    setDocumentosComprobatorios(plano.documentosComprobatorios || '')
-    setNecessidadesEspecificas(plano.necessidadesEspecificas)
-    setPercursoEducacional(plano.percursoEducacional)
-    setPrincipaisDemandas(plano.principaisDemandas)
-    setPropostasIntervencao(plano.propostasIntervencao)
-    setAssinaturaCoordenador(plano.assinaturaCoordenador)
-    setDataDocumento(plano.dataDocumento)
-    setError('')
-    setSuccess('')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
 
   function cancelEdit() {
     resetForm()
