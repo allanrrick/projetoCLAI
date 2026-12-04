@@ -3,11 +3,18 @@ package com.projetoCLAI.documento;
 import com.projetoCLAI.aluno.*;
 import com.projetoCLAI.atendimento.*;
 import com.projetoCLAI.auth.AuthController;
+import com.projetoCLAI.pea.Pea;
 import com.projetoCLAI.pea.PeaRepository;
+import com.projetoCLAI.pei.Afinidades;
+import com.projetoCLAI.pei.Pei;
 import com.projetoCLAI.pei.repository.PeiRepository;
+import com.projetoCLAI.planoacao.PlanoAcao;
 import com.projetoCLAI.planoacao.PlanoAcaoRepository;
+import com.projetoCLAI.relatorio.RelatorioAcompanhamento;
+import com.projetoCLAI.relatorio.RelatorioHabilidade;
 import com.projetoCLAI.relatorio.repository.*;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -175,6 +182,98 @@ class PendenciasIntegrationTests {
                 .andExpect(jsonPath("$.totalDocumentos").value(1)).andExpect(jsonPath("$.documentos[0].tipo").value("relatorio"));
         mvc.perform(get("/documentos/relatorio/99999/pdf").session(profissional())).andExpect(status().isNotFound());
         mvc.perform(get("/documentos/desconhecido/1/pdf").session(profissional())).andExpect(status().isNotFound());
+    }
+
+    @Test void exportaOsQuatroModelosComDadosDoRegistroAtual() throws Exception {
+        long relatorioId = criarRelatorio();
+
+        Pei pei = new Pei();
+        pei.setAluno(aluno); pei.setPeriodoLetivo("2026.2"); pei.setDataCriacao(java.time.LocalDate.of(2026, 12, 2));
+        pei.setHistorico("HISTORICO_UNICO_DA_ANA"); pei.setNecessidadesEspecificas("NECESSIDADE_UNICA_DA_ANA");
+        pei.setDificuldades("DIFICULDADE_UNICA_DA_ANA"); pei.setPropostasAdaptacao("ADAPTACAO_UNICA_DA_ANA");
+        Afinidades afinidade = new Afinidades(); afinidade.setPei(pei); afinidade.setAfinidade("INTERESSE_UNICO_DA_ANA");
+        pei.setAfinidades(new ArrayList<>(List.of(afinidade)));
+        pei = peis.save(pei);
+
+        Pea pea = new Pea();
+        pea.setAluno(aluno); pea.setDisciplina("Matemática"); pea.setPeriodoLetivo("2026.2"); pea.setDocente("Docente da Ana");
+        pea.setObjetivos("OBJETIVO_INICIAL_DO_PEA"); pea.setConteudos("CONTEUDO_UNICO_DO_PEA");
+        pea.setEstrategiasEnsino("METODOLOGIA_UNICA_DO_PEA"); pea.setAvaliacaoAdaptada("AVALIACAO_UNICA_DO_PEA");
+        pea = peas.save(pea);
+        Pea outroPea = new Pea();
+        outroPea.setAluno(aluno); outroPea.setDisciplina("História"); outroPea.setPeriodoLetivo("2026.2"); outroPea.setDocente("Outro docente");
+        outroPea.setObjetivos("DADO_DE_OUTRO_PEA"); outroPea.setConteudos("Outro conteúdo");
+        outroPea.setEstrategiasEnsino("Outra metodologia"); outroPea.setAvaliacaoAdaptada("Outra avaliação");
+        peas.save(outroPea);
+        Aluno outroAluno = new Aluno(); outroAluno.setNome("Outro aluno"); outroAluno.setMatricula("PDF002");
+        outroAluno.setCurso("Engenharia"); outroAluno = alunos.save(outroAluno);
+        Pea peaDeOutroAluno = new Pea();
+        peaDeOutroAluno.setAluno(outroAluno); peaDeOutroAluno.setDisciplina("Química"); peaDeOutroAluno.setPeriodoLetivo("2026.2");
+        peaDeOutroAluno.setDocente("Outra docente"); peaDeOutroAluno.setObjetivos("DADO_DE_OUTRO_ALUNO");
+        peaDeOutroAluno.setConteudos("Conteúdo de outro aluno"); peaDeOutroAluno.setEstrategiasEnsino("Metodologia de outro aluno");
+        peaDeOutroAluno.setAvaliacaoAdaptada("Avaliação de outro aluno"); peas.save(peaDeOutroAluno);
+
+        PlanoAcao plano = new PlanoAcao();
+        plano.setAluno(aluno); plano.setResponsavelNome("Responsável da Ana"); plano.setResponsavelParentesco("Mãe");
+        plano.setResponsavelContato("(83) 98888-1234"); plano.setPossuiComorbidades(true); plano.setComorbidades("COMORBIDADE_UNICA");
+        plano.setUsoMedicacaoContinua(true); plano.setMedicacaoContinua("MEDICACAO_UNICA");
+        plano.setServicosApoio("SERVICO_UNICO"); plano.setDocumentosComprobatorios("DOCUMENTO_UNICO");
+        plano.setNecessidadesEspecificas("NECESSIDADE_DO_PLANO"); plano.setPercursoEducacional("PERCURSO_DO_PLANO");
+        plano.setPrincipaisDemandas("DEMANDA_DO_PLANO"); plano.setPropostasIntervencao("INTERVENCAO_DO_PLANO");
+        plano.setAssinaturaCoordenador("Coordenação CLAI"); plano.setDataDocumento(java.time.LocalDate.of(2026, 12, 2));
+        plano.setAutor("Profissional de teste"); plano.setCriadoEm(java.time.LocalDateTime.of(2026, 12, 2, 12, 0));
+        plano = planos.save(plano);
+
+        verificarModelo("relatorio", relatorioId, List.of("RELATÓRIO DE ACOMPANHAMENTO INDIVIDUALIZADO", "Ana Inclusão", "Português", "Interage com os colegas", "Compreende os conceitos trabalhados", "Demonstra motivação e interesse", "COMENTARIO_RELACIONAMENTO", "COMENTARIO_COGNITIVO", "COMENTARIO_SOCIOEMOCIONAL", "AVANCOS_GERAIS", "DIFICULDADES_RELATADAS", "FATORES_EXTERNOS", "Evolução na comunicação e inclusão.", "Leitura"));
+        verificarModelo("pei", pei.getId(), List.of("PLANO EDUCACIONAL INDIVIDUALIZADO", "Ana Inclusão", "HISTORICO_UNICO_DA_ANA", "INTERESSE_UNICO_DA_ANA", "ADAPTACAO_UNICA_DA_ANA"));
+        verificarModelo("pea", pea.getId(), List.of("PLANO DE ENSINO ADAPTADO", "Ana Inclusão", "PDF001", "OBJETIVO_INICIAL_DO_PEA", "CONTEUDO_UNICO_DO_PEA", "AVALIACAO_UNICA_DO_PEA"));
+        verificarModelo("plano", plano.getIdPlano(), List.of("PLANO DE AÇÃO", "Ana Inclusão", "Responsável da Ana", "COMORBIDADE_UNICA", "NECESSIDADE_DO_PLANO", "INTERVENCAO_DO_PLANO"));
+
+        String pdfPea = textoPdf(exportPdf("pea", pea.getId()));
+        assertFalse(pdfPea.contains("DADO_DE_OUTRO_PEA"), "A exportação usa somente o PEA indicado pelo ID.");
+        assertFalse(pdfPea.contains("DADO_DE_OUTRO_ALUNO"), "A exportação não mistura registros de outro aluno.");
+        pea.setObjetivos("OBJETIVO_ATUALIZADO_DO_PEA"); peas.save(pea);
+        String pdfPeaAtualizado = textoPdf(exportPdf("pea", pea.getId()));
+        assertTrue(pdfPeaAtualizado.contains("OBJETIVO_ATUALIZADO_DO_PEA"));
+        assertFalse(pdfPeaAtualizado.contains("OBJETIVO_INICIAL_DO_PEA"));
+        mvc.perform(get("/documentos/pea/{id}/pdf", pea.getId())) .andExpect(status().isUnauthorized());
+    }
+
+    private void verificarModelo(String tipo, Long id, List<String> marcadores) throws Exception {
+        byte[] bytes = exportPdf(tipo, id);
+        try (var documento = Loader.loadPDF(bytes)) {
+            assertEquals(org.apache.pdfbox.pdmodel.common.PDRectangle.A4.getWidth(), documento.getPage(0).getMediaBox().getWidth(), 1f);
+            assertEquals(org.apache.pdfbox.pdmodel.common.PDRectangle.A4.getHeight(), documento.getPage(0).getMediaBox().getHeight(), 1f);
+            String texto = new PDFTextStripper().getText(documento);
+            for (String marcador : marcadores) assertTrue(texto.contains(marcador), tipo + " deve conter " + marcador);
+            if (tipo.equals("relatorio")) assertTrue(texto.chars().filter(caractere -> caractere == 'X').count() > 1,
+                    "O relatório deve marcar as opções persistidas além do X do título ANEXO V.");
+            assertFalse(texto.contains("Não informado"), tipo + " mantém vazios os campos sem dados persistidos");
+            salvarERenderizar(tipo, bytes, documento);
+            Path pasta = Path.of(System.getProperty("java.io.tmpdir"), "clai-pdf-model-validation");
+            System.out.println("PDF de validação " + tipo + ": " + pasta.toAbsolutePath());
+        }
+    }
+
+    private void salvarERenderizar(String nome, byte[] bytes, org.apache.pdfbox.pdmodel.PDDocument documento) throws Exception {
+        Path pasta = Path.of(System.getProperty("java.io.tmpdir"), "clai-pdf-model-validation");
+        Files.createDirectories(pasta);
+        Files.write(pasta.resolve(nome + ".pdf"), bytes);
+        var renderer = new PDFRenderer(documento);
+        for (int page = 0; page < documento.getNumberOfPages(); page++) {
+            var image = renderer.renderImageWithDPI(page, 120);
+            javax.imageio.ImageIO.write(image, "png", pasta.resolve(nome + "-" + (page + 1) + ".png").toFile());
+        }
+    }
+
+    private byte[] exportPdf(String tipo, Long id) throws Exception {
+        return mvc.perform(get("/documentos/{tipo}/{id}/pdf", tipo, id).session(profissional()))
+                .andExpect(status().isOk()).andExpect(content().contentType("application/pdf"))
+                .andReturn().getResponse().getContentAsByteArray();
+    }
+
+    private String textoPdf(byte[] bytes) throws Exception {
+        try (var documento = Loader.loadPDF(bytes)) { return new PDFTextStripper().getText(documento); }
     }
 
     @Test void converteImagemAnexadaParaPdfEPreservaPdfOriginal() throws Exception {
