@@ -80,6 +80,45 @@ public class PdfService {
         }
     }
 
+    public byte[] relatorio(RelatorioAcompanhamento relatorio, Aluno aluno) {
+        return fill("relatorio.docx", "Relatório de Acompanhamento Individualizado", template -> {
+            template.field(0, "Nome do estudante:", aluno.getNome());
+            template.field(1, "Matrícula:", aluno.getMatricula());
+            template.field(2, "Curso:", aluno.getCurso());
+            template.field(3, "Período letivo:", relatorio.getPeriodoLetivo());
+            template.field(4, "Componente Curricular:", relatorio.getComponenteCurricular());
+            template.field(5, "Docente:", relatorio.getDocente());
+            aspects(template, 7, "RELACIONAMENTO", relatorio.getAspectos());
+            aspects(template, 8, "COGNITIVO", relatorio.getAspectos());
+            aspects(template, 9, "SOCIOEMOCIONAL", relatorio.getAspectos());
+            template.answer(7, 7, relatorio.getComentarioRelacionamento());
+            template.answer(8, 9, relatorio.getComentarioCognitivo());
+            template.answer(9, 11, relatorio.getComentarioSocioemocional());
+            template.answer(10, 1, relatorio.getAvancosGerais());
+            template.answer(11, 1, relatorio.getRelatoDificuldades());
+            template.answer(12, 1, relatorio.getFatoresExternos());
+
+            List<RelatorioHabilidade> skills = relatorio.getHabilidades() == null ? List.of()
+                    : relatorio.getHabilidades().stream().sorted(Comparator.comparing(
+                            RelatorioHabilidade::getOrdem, Comparator.nullsLast(Integer::compareTo))).limit(7).toList();
+            for (int i = 0; i < skills.size(); i++) {
+                RelatorioHabilidade skill = skills.get(i);
+                int row = 14 + i;
+                template.answer(row, 1, skill.getHabilidadeDesenvolvida());
+                String level = switch (value(skill.getNivelAprendizado()).toUpperCase(Locale.ROOT)) {
+                    case "SATISFATORIO" -> "Satisfatório";
+                    case "BOM" -> "Bom";
+                    case "OTIMO" -> "Ótimo";
+                    default -> "";
+                };
+                if (!level.isBlank()) template.option(row, 6, level);
+                template.answer(row, 9, skill.getObservacoes());
+            }
+            template.answer(21, 2, relatorio.getParecer());
+            if (relatorio.getDataRelatorio() != null) template.bodyField("Data:", DATE.format(relatorio.getDataRelatorio()));
+        });
+    }
+
     private byte[] fill(String filename, String title, Consumer<DocxTemplate> fill) {
         DocxTemplate template = DocxTemplate.open(filename);
         fill.accept(template);

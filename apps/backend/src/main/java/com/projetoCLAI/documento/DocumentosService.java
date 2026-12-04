@@ -86,7 +86,7 @@ public class DocumentosService {
             }
             case "relatorio" -> {
                 var item = relatorios.findById(id).orElseThrow(DocumentosService::ausente);
-                documento = item; aluno = item.getAluno(); titulo = "Relatório de acompanhamento individualizado";
+                return pdf.relatorio(item, item.getAluno());
             }
             case "pei" -> {
                 var item = peis.findById(id).orElseThrow(DocumentosService::ausente);
