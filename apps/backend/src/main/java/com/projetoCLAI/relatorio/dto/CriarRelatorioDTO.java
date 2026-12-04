@@ -14,8 +14,14 @@ public record CriarRelatorioDTO(
         @Positive(message = "O ID do aluno deve ser positivo.")
         Long alunoId,
 
+        @jakarta.validation.constraints.NotBlank
+        @Size(max = 50)
         String periodoLetivo,
+        @jakarta.validation.constraints.NotBlank
+        @Size(max = 150)
         String componenteCurricular,
+        @jakarta.validation.constraints.NotBlank
+        @Size(max = 150)
         String docente,
 
         String comentarioRelacionamento,
@@ -33,7 +39,9 @@ public record CriarRelatorioDTO(
         @Size(max = 7, message = "O relatório pode possuir no máximo 7 habilidades.")
         List<RelatorioHabilidadeDTO> habilidades,
 
+        @jakarta.validation.constraints.NotBlank
         String parecer,
+        @NotNull
         LocalDate dataRelatorio
 ) {
 }

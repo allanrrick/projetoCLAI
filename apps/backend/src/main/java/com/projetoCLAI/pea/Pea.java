@@ -7,7 +7,7 @@ import jakarta.persistence.*;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "pea")
+@Table(name = "peas")
 public class Pea {
 
     @Id

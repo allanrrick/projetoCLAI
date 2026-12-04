@@ -17,5 +17,14 @@ public record CadastroAtendimentoDTO(
         String observacoes,
 
         MultipartFile documento
-) {}
+) {
+    @jakarta.validation.constraints.AssertTrue(message = "Informe data e hora válidas no formato ISO.")
+    public boolean isDataHoraValida() {
+        try {
+            java.time.LocalDate.parse(data == null ? "" : data.trim());
+            java.time.LocalTime.parse(hora == null ? "" : hora.trim());
+            return true;
+        } catch (java.time.DateTimeException e) { return false; }
+    }
+}
 

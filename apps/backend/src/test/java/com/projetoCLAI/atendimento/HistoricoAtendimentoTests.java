@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class HistoricoAtendimentoTests {
+class HistoricoAtendimentoTests extends com.projetoCLAI.support.BancoIntegrationTests {
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -96,6 +96,23 @@ class HistoricoAtendimentoTests {
 				.session(sessao(PerfilUsuario.PROFISSIONAL_CLAI)))
 				.andExpect(status().isOk())
 				.andExpect(content().json("[]"));
+	}
+
+	@Test
+	void retornaObservacoesCompletasQuandoAlunoPossuiUnicoAtendimento() throws Exception {
+		Aluno alunoComUmAtendimento = salvarAluno("UNICO001", "Diego Ferreira");
+		Atendimento unico = salvarAtendimento(alunoComUmAtendimento, "2026-10-18", "14:20",
+				"Observações detalhadas do único atendimento registrado.", "Paula Mendes", null);
+
+		mockMvc.perform(get("/atendimentos/{matricula}", alunoComUmAtendimento.getMatricula())
+				.session(sessao(PerfilUsuario.PROFISSIONAL_CLAI)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(1)))
+				.andExpect(jsonPath("$[0].id").value(unico.getId().intValue()))
+				.andExpect(jsonPath("$[0].data").value("2026-10-18"))
+				.andExpect(jsonPath("$[0].hora").value("14:20"))
+				.andExpect(jsonPath("$[0].observacoes").value("Observações detalhadas do único atendimento registrado."))
+				.andExpect(jsonPath("$[0].profissional").value("Paula Mendes"));
 	}
 
 	@Test
@@ -248,6 +265,7 @@ class HistoricoAtendimentoTests {
 
 	private MockHttpSession sessao(PerfilUsuario perfil) {
 		MockHttpSession session = new MockHttpSession();
+		session.setAttribute(AuthController.ATTR_USUARIO_ID, 1L);
 		session.setAttribute(AuthController.ATTR_USUARIO_EMAIL, "historico@example.com");
 		session.setAttribute(AuthController.ATTR_USUARIO_PERFIL, perfil.name());
 		return session;

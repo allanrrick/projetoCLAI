@@ -1,12 +1,12 @@
 export type Permission =
-  | 'alunos:consultar'
-  | 'alunos:cadastrar'
-  | 'alunos:editar'
-  | 'alunos:desativar'
-  | 'atendimentos:consultar'
-  | 'atendimentos:cadastrar'
-  | 'planos:consultar'
-  | 'planos:cadastrar'
+    | 'alunos:consultar'
+    | 'alunos:cadastrar'
+    | 'alunos:editar'
+    | 'alunos:desativar'
+    | 'atendimentos:consultar'
+    | 'atendimentos:cadastrar'
+    | 'planos:consultar'
+    | 'planos:cadastrar'
 export type PerfilAcesso = 'PROFISSIONAL_CLAI' | 'ASSISTENTE'
 export type Session = {
   nome: string
@@ -58,12 +58,42 @@ export type HistoricoParams = {
   fim?: string
   ordem?: 'asc' | 'desc'
 }
+export type PaginaHistorico = {
+  content: Atendimento[]
+  number: number
+  size: number
+  totalElements: number
+  last: boolean
+}
+export type DocumentoAluno = {
+  id: string
+  tipo: 'relatorio' | 'pei' | 'pea' | 'plano' | 'anexo'
+  tipoPdf?: string
+  idPdf?: number
+  nome: string
+  data: string
+  url: string
+}
+export type PerfilAluno = {
+  aluno: Aluno
+  totalAtendimentos: number
+  totalDocumentos: number
+  documentos: DocumentoAluno[]
+}
 export type NovoAtendimento = Pick<
-  Atendimento,
-  'idAluno' | 'data' | 'hora' | 'observacoes'
+    Atendimento,
+    'idAluno' | 'data' | 'hora' | 'observacoes'
 > & {
   matricula: string
   documentos: File[]
+}
+export type AtualizarAtendimento = {
+  idAluno: number
+  data: string
+  hora: string
+  observacoes: string
+  documento?: File | null
+  removerDocumento?: boolean
 }
 export type GrupoAspecto = 'RELACIONAMENTO' | 'COGNITIVO' | 'SOCIOEMOCIONAL'
 export type NivelAprendizado = 'SATISFATORIO' | 'BOM' | 'OTIMO'
@@ -83,6 +113,7 @@ export type RelatorioHabilidade = {
 export type RelatorioAcompanhamento = {
   id: number
   alunoId: number
+  documentos?: Documento[]
   periodoLetivo: string
   componenteCurricular: string
   docente: string
@@ -97,7 +128,7 @@ export type RelatorioAcompanhamento = {
   parecer: string
   dataRelatorio: string
 }
-export type NovoRelatorio = Omit<RelatorioAcompanhamento, 'id'>
+export type NovoRelatorio = Omit<RelatorioAcompanhamento, 'id' | 'documentos'>
 export type PeiAfinidade = {
   id?: number
   afinidade: string
@@ -161,12 +192,12 @@ export type PlanoAcao = {
   criadoEm?: string
 }
 export type NovoPlanoAcao = Omit<
-  PlanoAcao,
-  | 'idPlano'
-  | 'alunoNome'
-  | 'alunoMatricula'
-  | 'alunoCurso'
-  | 'alunoEmail'
-  | 'autor'
-  | 'criadoEm'
+    PlanoAcao,
+    | 'idPlano'
+    | 'alunoNome'
+    | 'alunoMatricula'
+    | 'alunoCurso'
+    | 'alunoEmail'
+    | 'autor'
+    | 'criadoEm'
 >

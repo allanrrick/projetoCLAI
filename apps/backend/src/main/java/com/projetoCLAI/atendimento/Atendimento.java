@@ -3,7 +3,8 @@ package com.projetoCLAI.atendimento;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.projetoCLAI.aluno.Aluno;
 import jakarta.persistence.*;
-import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.LocalTime;
 
 @Entity
 @Table(name = "atendimentos")
@@ -14,10 +15,10 @@ public class Atendimento {
     private Long idAtendimento;
 
     @Column(nullable = false)
-    private String data;
+    private LocalDate data;
 
     @Column(nullable = false)
-    private String hora;
+    private LocalTime hora;
 
     @Column(columnDefinition = "TEXT")
     private String observacoes;
@@ -25,6 +26,18 @@ public class Atendimento {
     private String documentoUrl;
 
     private String profissional;
+
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String busca;
+
+    @PrePersist
+    @PreUpdate
+    void atualizarBusca() {
+        busca = AtendimentoService.normalizar(observacoes) + " "
+                + AtendimentoService.normalizar(getProfissional()) + " "
+                + AtendimentoService.normalizar(AtendimentoService.nomeDocumento(documentoUrl));
+    }
+
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "aluno_id", nullable = false)
@@ -39,8 +52,8 @@ public class Atendimento {
     }
 
     public Atendimento(String data, String hora, String observacoes, String documentoUrl, Aluno aluno, String profissional) {
-        this.data = data;
-        this.hora = hora;
+        this.data = LocalDate.parse(data.trim());
+        this.hora = LocalTime.parse(hora.trim());
         this.observacoes = observacoes;
         this.documentoUrl = documentoUrl;
         this.aluno = aluno;
@@ -53,19 +66,19 @@ public class Atendimento {
     }
 
     public String getData() {
-        return data;
+        return data == null ? null : data.toString();
     }
 
     public void setData(String data) {
-        this.data = data;
+        this.data = LocalDate.parse(data.trim());
     }
 
     public String getHora() {
-        return hora;
+        return hora == null ? null : hora.toString();
     }
 
     public void setHora(String hora) {
-        this.hora = hora;
+        this.hora = LocalTime.parse(hora.trim());
     }
 
     public String getObservacoes() {

@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-class PlanoAcaoIntegrationTests {
+class PlanoAcaoIntegrationTests extends com.projetoCLAI.support.BancoIntegrationTests {
 
     @Autowired
     private MockMvc mockMvc;
@@ -72,7 +72,7 @@ class PlanoAcaoIntegrationTests {
                 """.formatted(alunoA.getIdAluno());
 
         mockMvc.perform(post("/planos-acao")
-                        .session(sessao)
+                        .session(sessao).header(AuthController.CSRF_HEADER_NAME, "csrf-teste")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payloadEspacos))
                 .andExpect(status().isBadRequest())
@@ -95,7 +95,7 @@ class PlanoAcaoIntegrationTests {
                 """.formatted(alunoA.getIdAluno());
 
         mockMvc.perform(post("/planos-acao")
-                        .session(sessao)
+                        .session(sessao).header(AuthController.CSRF_HEADER_NAME, "csrf-teste")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payloadComorbidadeSemTexto))
                 .andExpect(status().isBadRequest())
@@ -118,7 +118,7 @@ class PlanoAcaoIntegrationTests {
                 """.formatted(alunoA.getIdAluno());
 
         mockMvc.perform(post("/planos-acao")
-                        .session(sessao)
+                        .session(sessao).header(AuthController.CSRF_HEADER_NAME, "csrf-teste")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payloadMedicacaoSemTexto))
                 .andExpect(status().isBadRequest())
@@ -154,7 +154,7 @@ class PlanoAcaoIntegrationTests {
                 """.formatted(alunoA.getIdAluno());
 
         mockMvc.perform(post("/planos-acao")
-                        .session(sessao)
+                        .session(sessao).header(AuthController.CSRF_HEADER_NAME, "csrf-teste")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payloadAlunoA))
                 .andExpect(status().isCreated())
@@ -180,13 +180,13 @@ class PlanoAcaoIntegrationTests {
                 """.formatted(alunoB.getIdAluno());
 
         mockMvc.perform(post("/planos-acao")
-                        .session(sessao)
+                        .session(sessao).header(AuthController.CSRF_HEADER_NAME, "csrf-teste")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payloadAlunoB))
                 .andExpect(status().isCreated());
 
         // Consulta do alunoA retorna somente o plano do alunoA
-        mockMvc.perform(get("/planos-acao/aluno/{id}", alunoA.getIdAluno()).session(sessao))
+        mockMvc.perform(get("/planos-acao/aluno/{id}", alunoA.getIdAluno()).session(sessao).header(AuthController.CSRF_HEADER_NAME, "csrf-teste"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].idAluno").value(alunoA.getIdAluno()))
@@ -194,12 +194,12 @@ class PlanoAcaoIntegrationTests {
                 .andExpect(jsonPath("$[0].autor").value("Dra. Lúcia Magalhães"));
 
         // Consulta de aluno sem planos retorna lista vazia
-        mockMvc.perform(get("/planos-acao/aluno/{id}", alunoSemPlanos.getIdAluno()).session(sessao))
+        mockMvc.perform(get("/planos-acao/aluno/{id}", alunoSemPlanos.getIdAluno()).session(sessao).header(AuthController.CSRF_HEADER_NAME, "csrf-teste"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(0)));
 
         // Aluno inexistente retorna 404
-        mockMvc.perform(get("/planos-acao/aluno/999999").session(sessao))
+        mockMvc.perform(get("/planos-acao/aluno/999999").session(sessao).header(AuthController.CSRF_HEADER_NAME, "csrf-teste"))
                 .andExpect(status().isNotFound());
     }
 
@@ -230,15 +230,17 @@ class PlanoAcaoIntegrationTests {
 
         // Perfil ASSISTENTE -> 403 em GET e POST de planos-acao
         MockHttpSession sessaoAssistente = new MockHttpSession();
+        sessaoAssistente.setAttribute(AuthController.ATTR_USUARIO_ID, 2L);
+        sessaoAssistente.setAttribute(AuthController.ATTR_CSRF_TOKEN, "csrf-teste");
         sessaoAssistente.setAttribute(AuthController.ATTR_USUARIO_EMAIL, "assistente@ifpb.edu.br");
         sessaoAssistente.setAttribute(AuthController.ATTR_USUARIO_NOME, "Assistente Consulta");
         sessaoAssistente.setAttribute(AuthController.ATTR_USUARIO_PERFIL, PerfilUsuario.ASSISTENTE.name());
 
-        mockMvc.perform(get("/planos-acao/aluno/{id}", alunoA.getIdAluno()).session(sessaoAssistente))
+        mockMvc.perform(get("/planos-acao/aluno/{id}", alunoA.getIdAluno()).session(sessaoAssistente).header(AuthController.CSRF_HEADER_NAME, "csrf-teste"))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/planos-acao")
-                        .session(sessaoAssistente)
+                        .session(sessaoAssistente).header(AuthController.CSRF_HEADER_NAME, "csrf-teste")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isForbidden());
@@ -257,6 +259,8 @@ class PlanoAcaoIntegrationTests {
 
     private MockHttpSession sessaoProfissional(String nome) {
         MockHttpSession session = new MockHttpSession();
+        session.setAttribute(AuthController.ATTR_USUARIO_ID, 1L);
+        session.setAttribute(AuthController.ATTR_CSRF_TOKEN, "csrf-teste");
         session.setAttribute(AuthController.ATTR_USUARIO_EMAIL, "prof@ifpb.edu.br");
         session.setAttribute(AuthController.ATTR_USUARIO_NOME, nome);
         session.setAttribute(AuthController.ATTR_USUARIO_PERFIL, PerfilUsuario.PROFISSIONAL_CLAI.name());

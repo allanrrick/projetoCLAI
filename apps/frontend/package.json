@@ -10,14 +10,16 @@
     "preview": "vite preview",
     "dev:demo": "vite --mode demo",
     "test:e2e": "playwright test",
+    "test:e2e:real": "playwright test --config playwright.real.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "dependencies": {
     "lucide-react": "^1.57.0",
+    "pdfjs-dist": "5.4.624",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router-dom": "^7.18.4"
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",

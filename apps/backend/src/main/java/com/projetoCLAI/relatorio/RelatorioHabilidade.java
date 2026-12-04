@@ -20,7 +20,7 @@ public class RelatorioHabilidade {
     @Column(nullable = false)
     private Integer ordem;
 
-    @Column(name = "habilidade_desenvolvida", nullable = false)
+    @Column(name = "habilidade_desenvolvida", nullable = false, columnDefinition = "TEXT")
     private String habilidadeDesenvolvida;
 
     @Column(name = "nivel_aprendizado", length = 20)

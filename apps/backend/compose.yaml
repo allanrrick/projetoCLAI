@@ -1,18 +1,17 @@
 services:
   postgres:
-    image: postgres:16
-    container_name: projeto-clai-db
+    image: postgres:17
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME:-claiDB}
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_USER: ${DB_USER:-clai}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-clai-dev-only}
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:${DB_LOCAL_PORT:-5433}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres17_data:/var/lib/postgresql/data
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -22,43 +21,32 @@ services:
     build: .
     restart: unless-stopped
     environment:
-      DB_HOST: ${DB_HOST}
+      SPRING_PROFILES_ACTIVE: dev
+      DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ${DB_NAME:-claiDB}
-      DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_USER: ${DB_USER:-clai}
+      DB_PASSWORD: ${DB_PASSWORD:-clai-dev-only}
+      UPLOAD_DIR: /app/uploads
+      ALLOWED_ORIGINS: "http://localhost:${FRONTEND_PORT:-5173},http://127.0.0.1:${FRONTEND_PORT:-5173}"
     ports:
-      - "8080:8080"
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - uploads_data:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
 
   frontend:
-    build:
-      context: ../frontend
-      dockerfile: Dockerfile
+    build: ../frontend
     restart: unless-stopped
     environment:
-      VITE_API_BASE_URL: http://localhost:8080
+      API_TARGET: http://backend:8080
     ports:
-      - "5173:5173"
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
     depends_on:
       - backend
 
-  pgadmin:
-    image: dpage/pgadmin4:latest
-    container_name: pgadmin
-    restart: unless-stopped
-    environment:
-      PGADMIN_DEFAULT_EMAIL: admin@localhost.com
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
-    ports:
-      - "5050:80"
-    volumes:
-      - pgadmin_data:/var/lib/pgadmin
-    depends_on:
-      - postgres
-
 volumes:
-  postgres_data:
-  pgadmin_data:
+  postgres17_data:
+  uploads_data:

@@ -6,9 +6,7 @@ import com.projetoCLAI.pei.DTO.CadastrarPeiDTO;
 import com.projetoCLAI.pei.repository.PeiRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
@@ -36,32 +34,71 @@ public class PeiService {
         Pei pei = new Pei();
         pei.setAluno(aluno);
         pei.setDataCriacao(LocalDate.now());
-        pei.setDificuldades(dto.dificuldades());
-        pei.setHistorico(dto.historico());
-        pei.setNecessidadesEspecificas(dto.necessidades());
-        pei.setPeriodoLetivo(dto.periodoLetivo());
-        pei.setPropostasAdaptacao(dto.propostas());
-
-        if (dto.afinidades() != null && !dto.afinidades().isEmpty()) {
-            List<Afinidades> listaAfinidades = dto.afinidades().stream().map(itemDTO -> {
-                Afinidades af = new Afinidades();
-                af.setAfinidade(itemDTO.afinidade());
-
-                af.setPei(pei);
-
-                return af;
-            }).toList();
-
-
-            pei.getAfinidades().addAll(listaAfinidades);
-        }
+        preencherCampos(pei, dto);
 
         Pei salvo = peiRepository.save(pei);
         return salvo.getId();
     }
 
     @Transactional
+    public Pei atualizar(Long id, CadastrarPeiDTO dto, String matricula) {
+        Pei pei = peiRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "PEI não encontrado"));
+
+        if (!pei.getAlunoMatricula().equals(matricula)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O PEI informado não pertence a este aluno");
+        }
+
+        preencherCampos(pei, dto);
+        return peiRepository.save(pei);
+    }
+
+    @Transactional
+    public void excluir(Long id, String matricula) {
+        Pei pei = peiRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "PEI não encontrado"));
+
+        if (!pei.getAlunoMatricula().equals(matricula)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O PEI informado não pertence a este aluno");
+        }
+
+        peiRepository.delete(pei);
+    }
+
+    @Transactional
     public List<Pei> buscar(String matricula) {
         return peiRepository.findByAluno_Matricula(matricula);
+    }
+
+    @Transactional
+    public Pei buscarPorId(Long id, String matricula) {
+        Pei pei = peiRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "PEI não encontrado"));
+
+        if (!pei.getAlunoMatricula().equals(matricula)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O PEI informado não pertence a este aluno");
+        }
+
+        return pei;
+    }
+
+    private void preencherCampos(Pei pei, CadastrarPeiDTO dto) {
+        pei.setDificuldades(dto.dificuldades().trim());
+        pei.setHistorico(dto.historico().trim());
+        pei.setNecessidadesEspecificas(dto.necessidades().trim());
+        pei.setPeriodoLetivo(dto.periodoLetivo().trim());
+        pei.setPropostasAdaptacao(dto.propostas().trim());
+
+        pei.getAfinidades().clear();
+        if (dto.afinidades() != null && !dto.afinidades().isEmpty()) {
+            List<Afinidades> listaAfinidades = dto.afinidades().stream().map(itemDTO -> {
+                Afinidades af = new Afinidades();
+                af.setAfinidade(itemDTO.afinidade().trim());
+                af.setPei(pei);
+                return af;
+            }).toList();
+
+            pei.getAfinidades().addAll(listaAfinidades);
+        }
     }
 }

@@ -59,12 +59,70 @@ public class PlanoAcaoService {
         if (encontrado.isEmpty()) {
             return Optional.empty();
         }
-        Aluno aluno = encontrado.get();
+
+        PlanoAcao plano = new PlanoAcao();
+        plano.setAluno(encontrado.get());
+        plano.setAutor(autorSessao != null && !autorSessao.isBlank() ? autorSessao.trim() : "Profissional CLAI");
+        plano.setCriadoEm(LocalDateTime.now());
+        preencherCampos(plano, dto);
+
+        PlanoAcao salvo = planoAcaoRepository.save(plano);
+        return Optional.of(PlanoAcaoResponseDTO.fromEntity(salvo));
+    }
+
+    @Transactional
+    public Optional<PlanoAcaoResponseDTO> atualizar(Long idPlano, CriarPlanoAcaoDTO dto) {
+        Optional<PlanoAcao> planoOpt = planoAcaoRepository.findById(idPlano);
+        if (planoOpt.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Optional<Aluno> alunoOpt = alunoRepository.findById(dto.idAluno());
+        if (alunoOpt.isEmpty()) {
+            return Optional.empty();
+        }
+
+        PlanoAcao plano = planoOpt.get();
+        plano.setAluno(alunoOpt.get());
+        preencherCampos(plano, dto);
+
+        PlanoAcao atualizado = planoAcaoRepository.save(plano);
+        return Optional.of(PlanoAcaoResponseDTO.fromEntity(atualizado));
+    }
+
+    @Transactional
+    public boolean excluir(Long idPlano) {
+        Optional<PlanoAcao> planoOpt = planoAcaoRepository.findById(idPlano);
+        if (planoOpt.isEmpty()) {
+            return false;
+        }
+        planoAcaoRepository.delete(planoOpt.get());
+        return true;
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<PlanoAcaoResponseDTO> buscarPorId(Long idPlano) {
+        return planoAcaoRepository.findById(idPlano)
+                .map(PlanoAcaoResponseDTO::fromEntity);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<List<PlanoAcaoResponseDTO>> listarPorAluno(Long idAluno) {
+        if (!alunoRepository.existsById(idAluno)) {
+            return Optional.empty();
+        }
+        List<PlanoAcaoResponseDTO> lista = planoAcaoRepository
+                .findByAluno_IdAlunoOrderByDataDocumentoDescIdPlanoDesc(idAluno)
+                .stream()
+                .map(PlanoAcaoResponseDTO::fromEntity)
+                .toList();
+        return Optional.of(lista);
+    }
+
+    private void preencherCampos(PlanoAcao plano, CriarPlanoAcaoDTO dto) {
         boolean possuiComorbidades = Boolean.TRUE.equals(dto.possuiComorbidades());
         boolean usoMedicacaoContinua = Boolean.TRUE.equals(dto.usoMedicacaoContinua());
 
-        PlanoAcao plano = new PlanoAcao();
-        plano.setAluno(aluno);
         plano.setResponsavelNome(trimToNull(dto.responsavelNome()));
         plano.setResponsavelParentesco(trimToNull(dto.responsavelParentesco()));
         plano.setResponsavelContato(trimToNull(dto.responsavelContato()));
@@ -80,24 +138,6 @@ public class PlanoAcaoService {
         plano.setPropostasIntervencao(dto.propostasIntervencao().trim());
         plano.setAssinaturaCoordenador(dto.assinaturaCoordenador().trim());
         plano.setDataDocumento(dto.dataDocumento());
-        plano.setAutor(autorSessao != null && !autorSessao.isBlank() ? autorSessao.trim() : "Profissional CLAI");
-        plano.setCriadoEm(LocalDateTime.now());
-
-        PlanoAcao salvo = planoAcaoRepository.save(plano);
-        return Optional.of(PlanoAcaoResponseDTO.fromEntity(salvo));
-    }
-
-    @Transactional(readOnly = true)
-    public Optional<List<PlanoAcaoResponseDTO>> listarPorAluno(Long idAluno) {
-        if (!alunoRepository.existsById(idAluno)) {
-            return Optional.empty();
-        }
-        List<PlanoAcaoResponseDTO> lista = planoAcaoRepository
-                .findByAluno_IdAlunoOrderByDataDocumentoDescIdPlanoDesc(idAluno)
-                .stream()
-                .map(PlanoAcaoResponseDTO::fromEntity)
-                .toList();
-        return Optional.of(lista);
     }
 
     private boolean isBlank(String valor) {

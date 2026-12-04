@@ -32,6 +32,19 @@ public class CadastroAcademicoController {
                 .body(cadastroAcademicoService.cadastrarCurso(dto.nome()));
     }
 
+    @PutMapping("/cursos/{id}")
+    public ResponseEntity<Curso> atualizarCurso(
+            @PathVariable Long id,
+            @Valid @RequestBody CadastrarCursoDTO dto) {
+        return ResponseEntity.ok(cadastroAcademicoService.atualizarCurso(id, dto.nome()));
+    }
+
+    @DeleteMapping("/cursos/{id}")
+    public ResponseEntity<Void> excluirCurso(@PathVariable Long id) {
+        cadastroAcademicoService.excluirCurso(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/disciplinas")
     public ResponseEntity<List<Disciplina>> listarDisciplinas() {
         return ResponseEntity.ok(cadastroAcademicoService.listarDisciplinas());
@@ -41,6 +54,19 @@ public class CadastroAcademicoController {
     public ResponseEntity<Disciplina> cadastrarDisciplina(@Valid @RequestBody CadastrarDisciplinaDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(cadastroAcademicoService.cadastrarDisciplina(dto.nome()));
+    }
+
+    @PutMapping("/disciplinas/{id}")
+    public ResponseEntity<Disciplina> atualizarDisciplina(
+            @PathVariable Long id,
+            @Valid @RequestBody CadastrarDisciplinaDTO dto) {
+        return ResponseEntity.ok(cadastroAcademicoService.atualizarDisciplina(id, dto.nome()));
+    }
+
+    @DeleteMapping("/disciplinas/{id}")
+    public ResponseEntity<Void> excluirDisciplina(@PathVariable Long id) {
+        cadastroAcademicoService.excluirDisciplina(id);
+        return ResponseEntity.noContent().build();
     }
 
     @ExceptionHandler(ResponseStatusException.class)
