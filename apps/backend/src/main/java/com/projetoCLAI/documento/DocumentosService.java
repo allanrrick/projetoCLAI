@@ -90,7 +90,7 @@ public class DocumentosService {
             }
             case "pei" -> {
                 var item = peis.findById(id).orElseThrow(DocumentosService::ausente);
-                documento = item; aluno = item.getAluno(); titulo = "Plano Educacional Individualizado (PEI)";
+                return pdf.pei(item, item.getAluno());
             }
             case "pea" -> {
                 var item = peas.findById(id).orElseThrow(DocumentosService::ausente);

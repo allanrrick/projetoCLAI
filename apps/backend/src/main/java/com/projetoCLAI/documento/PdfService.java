@@ -135,6 +135,23 @@ public class PdfService {
         });
     }
 
+    public byte[] pei(Pei pei, Aluno aluno) {
+        return fill("pei.docx", "Plano Educacional Individualizado (PEI)", template -> {
+            template.field(0, "Nome do estudante:", aluno.getNome());
+            template.field(1, "Matrícula:", aluno.getMatricula());
+            template.field(2, "Curso:", aluno.getCurso());
+            template.field(3, "Semestre/Ano:", pei.getPeriodoLetivo());
+            template.answer(4, 3, pei.getHistorico());
+            template.answer(5, 3, pei.getNecessidadesEspecificas());
+            String affinities = pei.getAfinidades() == null ? "" : pei.getAfinidades().stream()
+                    .map(item -> value(item.getAfinidade())).filter(item -> !item.isBlank())
+                    .reduce((first, next) -> first + "; " + next).orElse("");
+            template.answer(6, 2, affinities.isBlank() ? "" : "Interesses/afinidades: " + affinities);
+            template.answer(7, 2, pei.getDificuldades());
+            template.answer(8, 2, pei.getPropostasAdaptacao());
+        });
+    }
+
     private byte[] fill(String filename, String title, Consumer<DocxTemplate> fill) {
         DocxTemplate template = DocxTemplate.open(filename);
         fill.accept(template);
