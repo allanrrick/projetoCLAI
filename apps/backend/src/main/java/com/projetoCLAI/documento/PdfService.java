@@ -119,6 +119,22 @@ public class PdfService {
         });
     }
 
+    public byte[] pea(Pea pea, Aluno aluno) {
+        return fill("pea.docx", "Plano de Ensino Adaptado", template -> {
+            template.field(0, "Nome do estudante:", aluno.getNome());
+            template.field(1, "Matrícula:", aluno.getMatricula());
+            template.field(2, "Curso:", aluno.getCurso());
+            template.field(3, "Componente Curricular:", pea.getDisciplina());
+            template.field(4, "Semestre/Ano:", pea.getPeriodoLetivo());
+            template.field(5, "Docente:", pea.getDocente());
+            // O registro atual guarda objetivos específicos, não o objetivo geral ou as bibliografias.
+            template.answer(7, 2, pea.getObjetivos());
+            template.answer(8, 2, pea.getConteudos());
+            template.answer(9, 3, pea.getEstrategiasEnsino());
+            template.answer(10, 3, pea.getAvaliacaoAdaptada());
+        });
+    }
+
     private byte[] fill(String filename, String title, Consumer<DocxTemplate> fill) {
         DocxTemplate template = DocxTemplate.open(filename);
         fill.accept(template);

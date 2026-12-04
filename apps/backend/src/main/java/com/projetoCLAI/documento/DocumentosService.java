@@ -94,7 +94,7 @@ public class DocumentosService {
             }
             case "pea" -> {
                 var item = peas.findById(id).orElseThrow(DocumentosService::ausente);
-                documento = item; aluno = item.getAluno(); titulo = "Plano Educacional Adaptado (PEA)";
+                return pdf.pea(item, item.getAluno());
             }
             case "plano" -> {
                 var item = planos.findById(id).orElseThrow(DocumentosService::ausente);
